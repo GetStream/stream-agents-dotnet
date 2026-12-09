@@ -6677,7 +6677,7 @@ namespace GetStream.VisionAgents.Models
         public AudioSource? Audio { get; set; } = default!;
 
         /// <summary>
-        /// A file to answer questions about: a PDF or a Word document. The router reads it as text before the turn starts, and the agent answers from it on this turn and on every turn of the conversation after it, including a conversation carried on later or forked by the same person. In a conversation kept in Stream Chat the person's message shows the file. At most 100 pages, and at most 120,000 characters of text together with the files the conversation already holds, or a quarter of what the model reads at once. Only in a person's own conversation: refused in a thread, in a channel others write in, in a session a worker opened for a channel's message, and by a speech-to-speech session. Not with a voice note. Refused before any turn starts when it cannot be read, is too large, or reads as a prompt injection under the organization's policy.
+        /// A file to answer questions about: a PDF or a Word document. The router reads it as text before the turn starts, and the agent answers from it on this turn and on every turn of the conversation after it, including a conversation carried on later or forked by the same person. In a conversation kept in Stream Chat the person's message shows the file. At most 100 pages, and at most 120,000 characters of text together with the files the conversation already holds, or a quarter of what the model reads at once. Only in a person's own conversation: refused in a thread, in a channel others write in, in a session a worker opened for a channel's message, and by a speech-to-speech session. Not with a voice note. Refused before any turn starts when it cannot be read, is too large, or reads as a prompt injection under the organization's policy. A device without the turn.files permission is refused with a 403.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("files")]
         public System.Collections.Generic.List<FileSource>? Files { get; set; } = default!;
@@ -6686,13 +6686,13 @@ namespace GetStream.VisionAgents.Models
         public System.Collections.Generic.List<ImageSource>? Images { get; set; } = default!;
 
         /// <summary>
-        /// Caps this answer, reasoning included, and the replies that finish it after its tools. Omitted keeps the session's.
+        /// Caps this answer, reasoning included, and the replies that finish it after its tools. Omitted keeps the session's. A device without the turn.settings permission is refused with a 403.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("max_output_tokens")]
         public int? MaxOutputTokens { get; set; } = default!;
 
         /// <summary>
-        /// How long the model may think before this answer, and the replies that finish it after its tools. One of the efforts the session's model accepts, such as none, minimal, low, medium, high or max; any other is a 400. Omitted keeps the session's.
+        /// How long the model may think before this answer, and the replies that finish it after its tools. One of the efforts the session's model accepts, such as none, minimal, low, medium, high or max; any other is a 400. Omitted keeps the session's. A device without the turn.settings permission is refused with a 403.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("reasoning_effort")]
         public string? ReasoningEffort { get; set; } = default!;
