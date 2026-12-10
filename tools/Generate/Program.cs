@@ -1,4 +1,4 @@
-// Writes src/GetStream.VisionAgents/Generated/Models.cs from acceleration/api/openapi.yaml.
+// Writes src/GetStream.VisionAgents/Generated/Models.cs from api/openapi.yaml.
 //
 //   dotnet run --project tools/Generate            regenerate
 //   dotnet run --project tools/Generate -- --check fail if the committed file is stale
@@ -12,9 +12,9 @@ using NJsonSchema.Visitors;
 using NSwag;
 using NSwag.CodeGeneration.CSharp;
 
-// Run from sdks/dotnet, which is where both paths are relative to.
+// Run from the repository root, which is where both paths are relative to.
 var here = Directory.GetCurrentDirectory();
-var spec = Path.GetFullPath(Path.Combine(here, "../../acceleration/api/openapi.yaml"));
+var spec = Path.GetFullPath(Path.Combine(here, "api/openapi.yaml"));
 var output = Path.GetFullPath(Path.Combine(here, "src/GetStream.VisionAgents/Generated/Models.cs"));
 
 var document = await OpenApiYamlDocument.FromFileAsync(spec);

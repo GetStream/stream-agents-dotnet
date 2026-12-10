@@ -3,3 +3,16 @@ obj/
 artifacts/
 TestResults/
 *.user
+
+# Credentials for the live tests
+.env
+.env.*
+
+# Editors and the OS
+.idea/
+.vscode/
+.DS_Store
+
+# Claude Code's local state; the skills are shared
+.claude/*
+!.claude/skills/

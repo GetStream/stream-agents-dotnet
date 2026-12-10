@@ -427,11 +427,11 @@ as before.
 Everything runs in Docker; nothing is installed on the host.
 
 ```bash
-docker run --rm -v "$PWD/../..":/repo -v va-nuget:/root/.nuget -w /repo/sdks/dotnet \
+docker run --rm -v "$PWD":/repo -v va-nuget:/root/.nuget -w /repo \
   mcr.microsoft.com/dotnet/sdk:10.0 dotnet test --project tests/GetStream.VisionAgents.Tests
 
-# regenerate src/GetStream.VisionAgents/Generated/Models.cs from the spec; --check in CI
-docker run --rm -v "$PWD/../..":/repo -v va-nuget:/root/.nuget -w /repo/sdks/dotnet \
+# regenerate src/GetStream.VisionAgents/Generated/Models.cs from api/openapi.yaml; --check in CI
+docker run --rm -v "$PWD":/repo -v va-nuget:/root/.nuget -w /repo \
   mcr.microsoft.com/dotnet/sdk:10.0 dotnet run --project tools/Generate
 ```
 
