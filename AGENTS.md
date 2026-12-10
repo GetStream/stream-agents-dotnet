@@ -1,7 +1,7 @@
 # AGENTS.md
 
-The .NET SDK for Stream's agents backend, NuGet package `getstream-calypso`, namespace
-`GetStream.VisionAgents`. The router and its API live in
+The .NET SDK for Stream's agents backend, NuGet package `stream-agents`, namespace
+`GetStream.Agents`. The router and its API live in
 [GetStream/Agents](https://github.com/GetStream/Agents).
 
 Before you change the SDK, read the `sdk-dotnet` skill (`.claude/skills/sdk-dotnet/SKILL.md`):
@@ -13,7 +13,7 @@ Nothing is installed on the host. Every command runs in Docker, from the reposit
 
 ```bash
 D="docker run --rm -v $PWD:/repo -v va-nuget:/root/.nuget -w /repo mcr.microsoft.com/dotnet/sdk:10.0"
-$D dotnet test --project tests/GetStream.VisionAgents.Tests
+$D dotnet test --project tests/GetStream.Agents.Tests
 $D dotnet format --verify-no-changes
 $D dotnet run --project tools/Generate   # after a new api/openapi.yaml
 ```
@@ -21,7 +21,7 @@ $D dotnet run --project tools/Generate   # after a new api/openapi.yaml
 ## The spec
 
 `api/openapi.yaml` is a copy of `acceleration/api/openapi.yaml` in GetStream/Agents. Never edit
-it by hand, and never edit `src/GetStream.VisionAgents/Generated/Models.cs`. Copy the router's
+it by hand, and never edit `src/GetStream.Agents/Generated/Models.cs`. Copy the router's
 file, regenerate, and commit both.
 
 ## Testing
