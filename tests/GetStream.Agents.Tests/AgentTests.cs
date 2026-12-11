@@ -737,6 +737,29 @@ public sealed class AgentTests : IDisposable
         Assert.Empty(router.To("GET", "/v1/agents/connections"));
     }
 
+    /// <summary>
+    /// An entry with <c>connection: user</c> is a user connection. The SDK sends it as it sends an
+    /// entry with no connection. Only the hash differs between the two bodies. The SDK computes the
+    /// hash from agent.yaml as written.
+    /// </summary>
+    [Fact]
+    public async Task ConnectionUserSendsTheBindingNoConnectionSends()
+    {
+        await using var userConnectionRouter = await TestRouter.StartAsync();
+        await using var noConnectionRouter = await TestRouter.StartAsync();
+
+        var userConnection = await SyncDeclaringAsync(userConnectionRouter, "connectors:\n  - name: github\n    connection: user\n    required: true\n");
+        var noConnection = await SyncDeclaringAsync(noConnectionRouter, "connectors:\n  - name: github\n    required: true\n");
+
+        var binding = Assert.Single(userConnection["connectors"]!.AsArray())!.AsObject();
+        Assert.Equal("session", binding["connection"].Text("type"));
+        Assert.Null(binding["connection"]!["connection_id"]);
+        Assert.Empty(userConnectionRouter.To("GET", "/v1/agents/connections"));
+        userConnection.AsObject().Remove("hash");
+        noConnection.AsObject().Remove("hash");
+        Assert.True(JsonNode.DeepEquals(userConnection, noConnection), $"The body for connection: user is {userConnection.ToJsonString()}. The body for no connection is {noConnection.ToJsonString()}.");
+    }
+
     [Fact]
     public async Task AConnectorObjectNamesItsConnectorOrDefaultsItToItsName()
     {

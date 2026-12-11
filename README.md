@@ -1,8 +1,8 @@
 # stream-agents
 
-The .NET server-side SDK for the Stream acceleration backend. The backend joins the call,
-hears the caller, answers and speaks; this creates the session, holds the events socket,
-runs your functions and configures everything.
+Server-side .NET SDK for Stream Agents: build voice and chat AI agents that run on Stream.
+Stream runs the whole pipeline. It joins the call, hears the caller, answers and speaks. This
+SDK creates the session, holds the events socket, runs your functions and configures everything.
 
 ```bash
 dotnet add package stream-agents
@@ -433,6 +433,10 @@ docker run --rm -v "$PWD":/repo -v va-nuget:/root/.nuget -w /repo \
 # regenerate src/GetStream.Agents/Generated/Models.cs from api/openapi.yaml; --check in CI
 docker run --rm -v "$PWD":/repo -v va-nuget:/root/.nuget -w /repo \
   mcr.microsoft.com/dotnet/sdk:10.0 dotnet run --project tools/Generate
+
+# take the spec of a router tag: api/openapi.yaml, .spec-version, Generated/Models.cs
+docker run --rm -v "$PWD":/repo -v va-nuget:/root/.nuget -w /repo \
+  mcr.microsoft.com/dotnet/sdk:10.0 scripts/update-spec accelerate-vX.Y.Z
 ```
 
 The tests run against a real Kestrel server and a real WebSocket upgrade, with no mocks.

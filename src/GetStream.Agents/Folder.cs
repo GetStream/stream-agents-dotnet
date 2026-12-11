@@ -68,7 +68,7 @@ public sealed record GreetingDeclaration(string Text, string Mode);
 /// <param name="Name">The alias the model sees the connector's tools under.</param>
 /// <param name="Connector">The connector id. Empty means <paramref name="Name"/>.</param>
 /// <param name="Tools">Names or path patterns of the tools offered. Null, left out or written null, means every tool.</param>
-/// <param name="Connection">An id or a label of one of the app's connections to the connector. Null is a session binding; set, it is fixed to the connection it names.</param>
+/// <param name="Connection"><c>user</c> for a user connection. With a user connection, each user signs in with their own account. A different value is the id or label of one of the app's connections to the connector, and the binding is fixed to that app connection. Null is also a user connection. The SDK sends null and <c>user</c> as the same binding. To select an app connection with the label <c>user</c>, use its id.</param>
 /// <param name="Required">Whether a session needs the connector. Null leaves it optional.</param>
 public sealed record ConnectorDeclaration(string Name, string Connector = "", IReadOnlyList<string>? Tools = null, string? Connection = null, bool? Required = null);
 
@@ -734,7 +734,7 @@ public sealed class Folder
         }
         if (written.Connection is { Length: 0 })
         {
-            throw new ConfigurationException($"{path}: connector \"{name}\": connection must be a connection id or label");
+            throw new ConfigurationException($"{path}: connector \"{name}\": connection must be user, or an app connection's id or label");
         }
         return new ConnectorDeclaration(name, written.Connector ?? "", written.Tools, written.Connection, written.Required);
     }
