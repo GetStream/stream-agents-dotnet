@@ -56,7 +56,9 @@ committed, so a restore needs no code generation, and `--check` fails CI when th
 without it.
 
 `api/openapi.yaml` is a copy of `acceleration/api/openapi.yaml` in GetStream/Agents. To take a
-new spec, copy that file over it, run the generator and commit both.
+new spec, run `scripts/update-spec <tag>` with a router tag (`accelerate-vX.Y.Z`). The script
+writes `api/openapi.yaml` and `.spec-version` (the tag and its commit), and runs the generator.
+Commit all three files.
 
 Why NSwag, and why DTOs only:
 

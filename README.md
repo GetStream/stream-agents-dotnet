@@ -433,6 +433,10 @@ docker run --rm -v "$PWD":/repo -v va-nuget:/root/.nuget -w /repo \
 # regenerate src/GetStream.Agents/Generated/Models.cs from api/openapi.yaml; --check in CI
 docker run --rm -v "$PWD":/repo -v va-nuget:/root/.nuget -w /repo \
   mcr.microsoft.com/dotnet/sdk:10.0 dotnet run --project tools/Generate
+
+# take the spec of a router tag: api/openapi.yaml, .spec-version, Generated/Models.cs
+docker run --rm -v "$PWD":/repo -v va-nuget:/root/.nuget -w /repo \
+  mcr.microsoft.com/dotnet/sdk:10.0 scripts/update-spec accelerate-vX.Y.Z
 ```
 
 The tests run against a real Kestrel server and a real WebSocket upgrade, with no mocks.

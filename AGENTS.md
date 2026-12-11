@@ -15,14 +15,17 @@ Nothing is installed on the host. Every command runs in Docker, from the reposit
 D="docker run --rm -v $PWD:/repo -v va-nuget:/root/.nuget -w /repo mcr.microsoft.com/dotnet/sdk:10.0"
 $D dotnet test --project tests/GetStream.Agents.Tests
 $D dotnet format --verify-no-changes
-$D dotnet run --project tools/Generate   # after a new api/openapi.yaml
+$D dotnet run --project tools/Generate   # after a change to tools/Generate
+$D scripts/update-spec accelerate-vX.Y.Z   # take a new spec
 ```
 
 ## The spec
 
 `api/openapi.yaml` is a copy of `acceleration/api/openapi.yaml` in GetStream/Agents. Never edit
-it by hand, and never edit `src/GetStream.Agents/Generated/Models.cs`. Copy the router's
-file, regenerate, and commit both.
+it by hand, and never edit `src/GetStream.Agents/Generated/Models.cs`. Run
+`scripts/update-spec <tag>` with a router tag (`accelerate-vX.Y.Z`). The script writes
+`api/openapi.yaml` and `.spec-version` (the tag and its commit), and regenerates the models.
+Commit all three files.
 
 ## Testing
 
