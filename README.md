@@ -1,8 +1,8 @@
 # stream-agents
 
-The .NET server-side SDK for the Stream acceleration backend. The backend joins the call,
-hears the caller, answers and speaks; this creates the session, holds the events socket,
-runs your functions and configures everything.
+Server-side .NET SDK for Stream Agents: build voice and chat AI agents that run on Stream.
+Stream runs the whole pipeline. It joins the call, hears the caller, answers and speaks. This
+SDK creates the session, holds the events socket, runs your functions and configures everything.
 
 ```bash
 dotnet add package stream-agents
