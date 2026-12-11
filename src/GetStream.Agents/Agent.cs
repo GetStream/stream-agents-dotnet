@@ -842,7 +842,7 @@ public sealed class Agent : IAsyncDisposable
         request.Video = declared.Video is { } video
             ? new SessionVideo { Source = Client.Blank(video.Source), MaxFrames = video.MaxFrames }
             : null;
-#pragma warning disable CS0612 // The spec marks incoming_call deprecated; this SDK still sends what its caller declared.
+#pragma warning disable CS0612 // The spec marks incoming_call as deprecated. This SDK sends the value that its caller declared.
         request.Dispatch = declared.Dispatch is { } dispatch
             ? new AgentDispatch { IncomingCall = Client.Blank(dispatch.IncomingCall), Text = Client.Blank(dispatch.Text) }
             : null;
@@ -853,7 +853,7 @@ public sealed class Agent : IAsyncDisposable
         request.FloorControl = declared.FloorControl;
     }
 
-    /// <summary>What <c>connection</c> says for a user connection, where each user signs in with their own account.</summary>
+    /// <summary>The <c>connection</c> value for a user connection. With a user connection, each user signs in with their own account.</summary>
     private const string UserConnection = "user";
 
     /// <summary>
@@ -878,7 +878,7 @@ public sealed class Agent : IAsyncDisposable
                 Required = entry.Required,
                 Connection = new AgentConnectorSelection { Type = "session" },
             };
-            // No connection, or connection: user, is a user connection: a session binding.
+            // An entry with no connection, or with connection: user, is a user connection. The SDK sends it as a session binding.
             if (entry.Connection is { } token && token != UserConnection)
             {
                 binding.Connection = new AgentConnectorSelection

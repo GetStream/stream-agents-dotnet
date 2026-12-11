@@ -57,8 +57,8 @@ without it.
 
 `api/openapi.yaml` is a copy of `acceleration/api/openapi.yaml` in GetStream/Agents. To take a
 new spec, run `scripts/update-spec <tag>` with a router tag (`accelerate-vX.Y.Z`). The script
-writes `api/openapi.yaml` and `.spec-version` (the tag and its commit), and runs the generator.
-Commit all three files.
+writes `api/openapi.yaml` and `.spec-version` (the tag and its commit). It then runs the
+generator, which writes `src/GetStream.Agents/Generated/Models.cs`. Commit these three files.
 
 Why NSwag, and why DTOs only:
 

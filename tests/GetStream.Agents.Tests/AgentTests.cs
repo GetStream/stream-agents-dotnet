@@ -738,25 +738,26 @@ public sealed class AgentTests : IDisposable
     }
 
     /// <summary>
-    /// <c>connection: user</c> is a user connection, sent as an entry with no connection is. Only
-    /// the hash tells the two bodies apart: it is taken over agent.yaml as written.
+    /// An entry with <c>connection: user</c> is a user connection. The SDK sends it as it sends an
+    /// entry with no connection. Only the hash differs between the two bodies. The SDK computes the
+    /// hash from agent.yaml as written.
     /// </summary>
     [Fact]
     public async Task ConnectionUserSendsTheBindingNoConnectionSends()
     {
-        await using var saidRouter = await TestRouter.StartAsync();
-        await using var unsetRouter = await TestRouter.StartAsync();
+        await using var userConnectionRouter = await TestRouter.StartAsync();
+        await using var noConnectionRouter = await TestRouter.StartAsync();
 
-        var said = await SyncDeclaringAsync(saidRouter, "connectors:\n  - name: github\n    connection: user\n    required: true\n");
-        var unset = await SyncDeclaringAsync(unsetRouter, "connectors:\n  - name: github\n    required: true\n");
+        var userConnection = await SyncDeclaringAsync(userConnectionRouter, "connectors:\n  - name: github\n    connection: user\n    required: true\n");
+        var noConnection = await SyncDeclaringAsync(noConnectionRouter, "connectors:\n  - name: github\n    required: true\n");
 
-        var binding = Assert.Single(said["connectors"]!.AsArray())!.AsObject();
+        var binding = Assert.Single(userConnection["connectors"]!.AsArray())!.AsObject();
         Assert.Equal("session", binding["connection"].Text("type"));
         Assert.Null(binding["connection"]!["connection_id"]);
-        Assert.Empty(saidRouter.To("GET", "/v1/agents/connections"));
-        said.AsObject().Remove("hash");
-        unset.AsObject().Remove("hash");
-        Assert.True(JsonNode.DeepEquals(said, unset), $"connection: user sent {said.ToJsonString()}, no connection sent {unset.ToJsonString()}");
+        Assert.Empty(userConnectionRouter.To("GET", "/v1/agents/connections"));
+        userConnection.AsObject().Remove("hash");
+        noConnection.AsObject().Remove("hash");
+        Assert.True(JsonNode.DeepEquals(userConnection, noConnection), $"The body for connection: user is {userConnection.ToJsonString()}. The body for no connection is {noConnection.ToJsonString()}.");
     }
 
     [Fact]

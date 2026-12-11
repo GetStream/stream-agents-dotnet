@@ -24,8 +24,8 @@ $D scripts/update-spec accelerate-vX.Y.Z   # take a new spec
 `api/openapi.yaml` is a copy of `acceleration/api/openapi.yaml` in GetStream/Agents. Never edit
 it by hand, and never edit `src/GetStream.Agents/Generated/Models.cs`. Run
 `scripts/update-spec <tag>` with a router tag (`accelerate-vX.Y.Z`). The script writes
-`api/openapi.yaml` and `.spec-version` (the tag and its commit), and regenerates the models.
-Commit all three files.
+`api/openapi.yaml` and `.spec-version` (the tag and its commit). It then regenerates
+`src/GetStream.Agents/Generated/Models.cs`. Commit these three files.
 
 ## Testing
 
