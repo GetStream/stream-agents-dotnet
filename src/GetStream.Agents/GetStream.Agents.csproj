@@ -4,7 +4,7 @@
     <RootNamespace>GetStream.Agents</RootNamespace>
     <AssemblyName>GetStream.Agents</AssemblyName>
     <PackageId>stream-agents</PackageId>
-    <Version>0.9.0</Version>
+    <Version>0.1.0</Version>
     <Authors>GetStream</Authors>
     <Description>Server-side .NET SDK for Stream Agents: build voice and chat AI agents that run on Stream.</Description>
     <PackageTags>getstream;voice;agents;stt;tts;llm</PackageTags>
