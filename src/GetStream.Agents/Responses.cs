@@ -3,20 +3,29 @@ using GetStream.Agents.Models;
 
 namespace GetStream.Agents;
 
+/// <summary>One answer, including any follow-up after tools finish.</summary>
+/// <param name="Text">The answer's nonempty steps, separated by newlines.</param>
+/// <param name="Reasoning">Reasoning streamed while answering.</param>
+/// <param name="Blocked">Whether the router blocked the request.</param>
+/// <param name="Interrupted">Whether the answer was interrupted or the session ended first.</param>
+/// <param name="Items">The same persisted items as on the response handle.</param>
+public sealed record FinalResponse(string Text, string Reasoning, bool Blocked, bool Interrupted, Items Items);
+
 /// <summary>
-/// One turn, and a way to read what it was made of.
+/// One turn, and a way to wait for or stream its answer.
 /// </summary>
 /// <remarks>
 /// <see cref="Responses.CreateAsync"/> returns once the agent has started answering rather
-/// than when it has finished, because a model takes seconds and a request that waited them
-/// out would time out on anything worth asking. So this is a handle on an answer in
-/// progress: <see cref="Items"/> reads what has been written down so far, and the session's
-/// events are what watch it arrive.
+/// than when it has finished. Waiting and streaming need a live <see cref="Session"/>.
+/// <see cref="Items"/> reads what has been written down even without a socket.
 /// </remarks>
 public sealed class Response
 {
-    internal Response(Client client, AgentResponse created)
+    private readonly LiveTurn? _turn;
+
+    internal Response(Client client, AgentResponse created, LiveTurn? turn)
     {
+        _turn = turn;
         Created = created;
         Items = new Items(client, created.SessionId, created.Id);
     }
@@ -35,6 +44,45 @@ public sealed class Response
 
     /// <summary>What this one turn was made of.</summary>
     public Items Items { get; }
+
+    /// <summary>Waits for the full answer. Safe to call again after streaming.</summary>
+    public Task<FinalResponse> WaitAsync(CancellationToken cancellationToken = default) =>
+        Live.WaitAsync(Items, cancellationToken);
+
+    /// <summary>Waits for the full text of the answer.</summary>
+    public async Task<string> TextAsync(CancellationToken cancellationToken = default) =>
+        (await WaitAsync(cancellationToken).ConfigureAwait(false)).Text;
+
+    /// <summary>Follows this turn through its final event without reading from <see cref="Session.EventsAsync"/>.</summary>
+    /// <remarks>Each reader starts at the beginning. Falling more than 4096 events behind fails that reader, not the answer.</remarks>
+    public IAsyncEnumerable<SessionEvent> EventsAsync(CancellationToken cancellationToken = default) =>
+        Live.EventsAsync(cancellationToken);
+
+    /// <summary>Yields text deltas, or the final text once for a step with no deltas.</summary>
+    /// <remarks>For replacements, use <see cref="EventsAsync"/> to see the frame's <c>replace</c> flag or <see cref="TextAsync"/> for the corrected text.</remarks>
+    public async IAsyncEnumerable<string> TextStreamAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var yielded = false;
+        await foreach (var happened in EventsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (happened.Kind == "response_delta" && happened.Text.Length > 0)
+            {
+                yielded = true;
+                yield return happened.Text;
+            }
+            else if (happened.Kind == "responded")
+            {
+                if (!yielded && happened.Text.Length > 0)
+                {
+                    yield return happened.Text;
+                }
+                yielded = false;
+            }
+        }
+    }
+
+    private LiveTurn Live => _turn ?? throw new ConfigurationException(
+        "cannot wait for or stream a response without a live session; open or resume a session, or read response.Items instead");
 }
 
 /// <summary>
@@ -123,13 +171,19 @@ public sealed class Items
 /// </remarks>
 public sealed class Responses
 {
+    private const int MaxPending = 256;
     private readonly Client _client;
     private readonly string _sessionId;
+    private readonly Lock _lock = new();
+    private readonly List<LiveTurn> _pending = [];
+    private readonly SemaphoreSlim? _creating;
+    private bool _ended;
 
-    internal Responses(Client client, string sessionId)
+    internal Responses(Client client, string sessionId, bool live = false)
     {
         _client = client;
         _sessionId = sessionId;
+        _creating = live ? new SemaphoreSlim(1, 1) : null;
         Items = new Items(client, sessionId);
     }
 
@@ -141,7 +195,9 @@ public sealed class Responses
     /// </summary>
     /// <remarks>
     /// An incognito session records nothing, so the turn it hands back has no id: there is
-    /// nothing to read back afterwards, which is what incognito means.
+    /// nothing to read back afterwards, which is what incognito means. Live answers follow
+    /// requests in order. When other writers share the session, use <see cref="Session.EventsAsync"/>
+    /// instead: socket frames do not carry the HTTP response id.
     /// </remarks>
     /// <param name="text">What to answer.</param>
     /// <param name="images">Images to show the agent with it.</param>
@@ -166,9 +222,79 @@ public sealed class Responses
             Images = media ? [.. images!] : null,
             RequestId = Client.Blank(requestId) ?? (media ? null : Guid.NewGuid().ToString("N")),
         };
-        var created = await _client.PostAsync<AgentResponse>(
-            $"/v1/agents/sessions/{Client.Escape(_sessionId)}/responses", request, cancellationToken).ConfigureAwait(false);
-        return new Response(_client, created);
+        // Serialize only submission, not generation. The socket can answer before the
+        // HTTP receipt arrives, so register in the same order as the requests go out.
+        if (_creating is not null)
+        {
+            await _creating.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        LiveTurn? turn = null;
+        try
+        {
+            turn = _creating is null ? null : Watch();
+            var created = await _client.PostAsync<AgentResponse>(
+                $"/v1/agents/sessions/{Client.Escape(_sessionId)}/responses", request, cancellationToken).ConfigureAwait(false);
+            return new Response(_client, created, turn);
+        }
+        catch
+        {
+            if (turn is not null)
+            {
+                lock (_lock)
+                {
+                    _pending.Remove(turn);
+                }
+            }
+            throw;
+        }
+        finally
+        {
+            _creating?.Release();
+        }
+    }
+
+    private LiveTurn? Watch()
+    {
+        lock (_lock)
+        {
+            if (_ended)
+            {
+                return null;
+            }
+            if (_pending.Count >= MaxPending)
+            {
+                throw new InvalidOperationException($"the session already has {MaxPending} unanswered requests");
+            }
+            var turn = new LiveTurn();
+            _pending.Add(turn);
+            return turn;
+        }
+    }
+
+    internal void Observe(SessionEvent happened)
+    {
+        lock (_lock)
+        {
+            // A socket turn_id is not a response id and can change after a tool. Follow
+            // requests in order, advancing only once the whole answer has settled.
+            if (_pending.Count != 0 && _pending[0].Observe(happened))
+            {
+                _pending.RemoveAt(0);
+            }
+        }
+    }
+
+    internal void End()
+    {
+        lock (_lock)
+        {
+            _ended = true;
+            foreach (var turn in _pending)
+            {
+                turn.Observe(null);
+            }
+            _pending.Clear();
+        }
     }
 
     /// <summary>
