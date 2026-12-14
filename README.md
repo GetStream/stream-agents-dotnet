@@ -256,6 +256,27 @@ var run = await api.Simulations.RunAsync(simulation.Id);
 run = await api.Simulations.Runs.GetAsync(run.Id);
 ```
 
+## Live answers
+
+```csharp
+await using var chat = await api.Agent("docs").ChatAsync(new SessionOptions
+{
+    Title = "Shipping", Custom = new() { ["ticket"] = 42 },
+});
+var response = await chat.Responses.CreateAsync("Has it shipped?");
+await foreach (var chunk in response.TextStreamAsync())
+{
+    Console.Write(chunk);
+}
+var answer = await response.WaitAsync();
+```
+
+`TextAsync()` gives the full text, including corrections and follow-ups after tools.
+`WaitAsync()` also gives reasoning, `Blocked`, `Interrupted` and the response's `Items`.
+`response.EventsAsync()` leaves `chat.EventsAsync()` available. Live handles follow
+requests in order; use the session stream if multiple writers share a conversation.
+Without a live socket, read `response.Items` instead.
+
 ## Conversations, going back and branching off
 
 ```csharp

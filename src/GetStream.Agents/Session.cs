@@ -28,6 +28,7 @@ public sealed record SessionEvent
         TurnId = frame.Text("turn_id");
         Language = frame.Text("language");
         PendingWork = frame.Flag("pending_work");
+        Interrupted = frame.Flag("interrupted");
         Error = frame.Text("error") is { Length: > 0 } error ? error : frame.Text("message");
         if (frame.Nested("participant") is { } participant)
         {
@@ -49,6 +50,9 @@ public sealed record SessionEvent
 
     /// <summary>On responded: the answer promised work still running, whose result follows as another turn.</summary>
     public bool PendingWork { get; }
+
+    /// <summary>On responded: whether the answer was interrupted.</summary>
+    public bool Interrupted { get; }
 
     /// <summary>On error: what went wrong.</summary>
     public string Error { get; }
@@ -113,7 +117,7 @@ public sealed class Session : IAsyncDisposable
         _agentUserId = agentUserId;
         _socket = socket;
         Created = created;
-        Responses = new Responses(client, created.Id);
+        Responses = new Responses(client, created.Id, socket is not null);
         Voice = new SessionVoice(client, created.Id, created.CallId is { Length: > 0 });
         if (socket is null)
         {
@@ -637,6 +641,7 @@ public sealed class Session : IAsyncDisposable
                 {
                     _heard.TrySetResult(happened);
                 }
+                Responses.Observe(happened);
                 _events.Writer.TryWrite(happened);
             }
         }
@@ -646,6 +651,7 @@ public sealed class Session : IAsyncDisposable
         }
         finally
         {
+            Responses.End();
             foreach (var running in _running.Values)
             {
                 await running.CancelAsync().ConfigureAwait(false);
