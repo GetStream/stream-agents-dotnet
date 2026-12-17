@@ -398,6 +398,31 @@ public sealed class FolderTests : IDisposable
         Assert.Equal(Path.Combine(_root, "agent.yaml") + ": Encountered duplicate key tools", refused.Message);
     }
 
+    [Fact]
+    public void ToolGroupsThatUseAnAliasLoad()
+    {
+        Write("agent.yaml", "name: jean\nconnectors:\n  - name: &g github\ntools:\n"
+            + "  - name: &n orders\n    loading: &l summary\n    output_retention: &r 30d\n    tools: &t [&x billing]\n"
+            + "  - name: *x\n    loading: *l\n    output_retention: *r\n    tools: [*n, *g]\n"
+            + "  - name: refunds\n    tools: *t\n");
+
+        var groups = Folder.Load(_root).Declaration.Tools!;
+
+        Assert.Equal(
+            [("orders", "billing", "summary", "30d"), ("billing", "orders,github", "summary", "30d"), ("refunds", "billing", null, null)],
+            groups.Select(group => (group.Name, string.Join(",", group.Tools), group.Loading, group.OutputRetention)));
+    }
+
+    [Fact]
+    public void AToolsAliasIsCheckedAsTheListItNames()
+    {
+        Write("agent.yaml", "name: jean\nconnectors:\n  - name: github\n    tools: &x [a]\ntools: *x\n");
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": a tool group is a mapping with a name and its tools", refused.Message);
+    }
+
     [Theory]
     [InlineData("connectors:\n  - ~\n", "a connector needs a name")]
     [InlineData("connectors:\n  - # linear\n", "a connector needs a name")]
