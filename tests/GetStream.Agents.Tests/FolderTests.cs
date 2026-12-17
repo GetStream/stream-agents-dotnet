@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 namespace GetStream.Agents.Tests;
 
 public sealed class FolderTests : IDisposable
@@ -442,6 +445,37 @@ public sealed class FolderTests : IDisposable
         var empty = definitions[1].Approval!;
         Assert.Equal(((string?)null, (string?)null, (string?)null, (string?)null, (string?)null),
             (empty.Title, empty.Message, empty.ReasonArgument, empty.AllowTitle, empty.DeclineTitle));
+    }
+
+    [Fact]
+    public void ParametersKeepTheirYamlTypes()
+    {
+        Write("agent.yaml", DefinitionsOf + Item + "name: get_location\n        parameters:\n"
+            + "          n: ~\n          e:\n          b1: true\n          b2: FALSE\n          i: 42\n          neg: -3\n          o: 0o17\n          h: 0x1F\n"
+            + "          f: 1.5\n          x: 1e3\n          d: .5\n          s1: \"7\"\n          s2: !!str true\n          s3: yes\n          s4: on\n          s5: 0xwallet\n"
+            + "          list: [1, a, true]\n          nested: {k: v}\n          7: seven\n");
+
+        var definition = Assert.Single(Assert.Single(Folder.Load(_root).Declaration.Tools!).Definitions!);
+
+        var written = JsonSerializer.SerializeToNode(definition.Parameters, Json.Options);
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{"n":null,"e":null,"b1":true,"b2":false,"i":42,"neg":-3,"o":15,"h":31,"f":1.5,"x":1000,"d":0.5,"s1":"7","s2":"true","s3":"yes","s4":"on","s5":"0xwallet","list":[1,"a",true],"nested":{"k":"v"},"7":"seven"}"""),
+            written), written?.ToJsonString());
+    }
+
+    [Fact]
+    public void ToolDefinitionsThatUseAnAliasLoad()
+    {
+        Write("agent.yaml", DefinitionsOf
+            + Item + "name: get_location\n        description: &d Where.\n        parameters: &p {type: object, required: [purpose]}\n        approval: &a {title: Share?}"
+            + Item + "name: list_events\n        description: *d\n        parameters: *p\n        approval: *a\n");
+
+        var definitions = Assert.Single(Folder.Load(_root).Declaration.Tools!).Definitions!;
+
+        var written = JsonSerializer.SerializeToNode(definitions[1], Json.Options);
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{"name":"list_events","description":"Where.","parameters":{"type":"object","required":["purpose"]},"approval":{"title":"Share?"}}"""),
+            written), written?.ToJsonString());
     }
 
     [Fact]

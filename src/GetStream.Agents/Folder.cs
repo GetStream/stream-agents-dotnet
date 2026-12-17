@@ -1398,6 +1398,7 @@ public sealed class Folder
                 Name = name,
                 Description = description!,
                 DisplayTitle = title,
+                Parameters = parameters is YamlMappingNode schema ? (Dictionary<string, object>)Value(schema)! : null,
                 Approval = asked is null ? null : new SessionToolApproval
                 {
                     Title = Said(asked, "title", name, "approval title")!,
@@ -1408,6 +1409,25 @@ public sealed class Folder
                 },
             };
         }
+
+        /// <summary>
+        /// Returns a node as a JSON value, with the types of the YAML 1.2 core schema: a plain null is
+        /// null, a plain boolean or number keeps its type, and a quoted or tagged scalar is a string.
+        /// </summary>
+        private static object? Value(YamlNode node) => node switch
+        {
+            YamlMappingNode mapping => mapping.Children.ToDictionary(pair => ((YamlScalarNode)pair.Key).Value ?? "", pair => Value(pair.Value)!, StringComparer.Ordinal),
+            YamlSequenceNode sequence => sequence.Children.Select(Value).ToList(),
+            YamlScalarNode { Value: { } text } scalar when scalar.Tag == StringTag || scalar.Style != ScalarStyle.Plain || !(IsNull(text) || NotAString.IsMatch(text)) => text,
+            YamlScalarNode { Value: { } text } when IsNull(text) => null,
+            YamlScalarNode { Value: "true" or "True" or "TRUE" } => true,
+            YamlScalarNode { Value: "false" or "False" or "FALSE" } => false,
+            YamlScalarNode { Value: { } text } when text.StartsWith("0o", StringComparison.Ordinal) => Convert.ToInt64(text[2..], 8),
+            YamlScalarNode { Value: { } text } when text.StartsWith("0x", StringComparison.Ordinal) => Convert.ToInt64(text[2..], 16),
+            YamlScalarNode { Value: { } text } when long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var integer) => integer,
+            YamlScalarNode { Value: { } text } => double.Parse(text, CultureInfo.InvariantCulture),
+            _ => null,
+        };
 
         /// <summary>Returns the keys and values of a mapping. Refuses a key that is not in keys; what names the mapping.</summary>
         private static Dictionary<string, YamlNode> Fields(YamlMappingNode mapping, string[] keys, string what)

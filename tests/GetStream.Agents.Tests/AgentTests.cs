@@ -731,6 +731,62 @@ public sealed class AgentTests : IDisposable
             synced["tools"]), synced["tools"]?.ToJsonString());
     }
 
+    [Fact]
+    public async Task ToolDefinitionsAreSentOnSyncWithTheirSchemaAsWritten()
+    {
+        await using var router = await TestRouter.StartAsync();
+
+        var synced = await SyncDeclaringAsync(router, """
+            tools:
+              - name: device
+                loading: summary
+                tools: [get_location, list_events]
+                definitions:
+                  - name: get_location
+                    description: Where the person is, as a city.
+                    display_title: Checking your location
+                    parameters:
+                      type: object
+                      properties:
+                        purpose:
+                          type: string
+                          description: Why the location is needed.
+                        accuracy: {type: integer, minimum: 1}
+                      required: [purpose]
+                      additionalProperties: false
+                    approval:
+                      title: Share your location?
+                      message: Only your city is shared.
+                      reason_argument: purpose
+                      allow_title: Share
+                      decline_title: Not now
+                  - {name: list_events, description: The person's events for a day.}
+
+            """);
+
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""
+                [{"name":"device","loading":"summary","tools":["get_location","list_events"],"definitions":[
+                  {"approval":{"allow_title":"Share","decline_title":"Not now","message":"Only your city is shared.","reason_argument":"purpose","title":"Share your location?"},
+                   "description":"Where the person is, as a city.","display_title":"Checking your location","name":"get_location",
+                   "parameters":{"additionalProperties":false,"properties":{"accuracy":{"minimum":1,"type":"integer"},"purpose":{"description":"Why the location is needed.","type":"string"}},"required":["purpose"],"type":"object"}},
+                  {"description":"The person's events for a day.","name":"list_events"}]}]
+                """),
+            synced["tools"]), synced["tools"]?.ToJsonString());
+    }
+
+    [Fact]
+    public async Task AnEmptyParametersObjectIsSentAsOne()
+    {
+        await using var router = await TestRouter.StartAsync();
+
+        var synced = await SyncDeclaringAsync(router, "tools:\n  - name: device\n    tools: [get_location]\n    definitions:\n      - {name: get_location, description: Where the person is., parameters: {}}\n");
+
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""[{"description":"Where the person is.","name":"get_location","parameters":{}}]"""),
+            synced["tools"]![0]!["definitions"]), synced["tools"]?.ToJsonString());
+    }
+
     [Theory]
     [InlineData("llm: openai/gpt-5.6\n")]
     [InlineData("tools:\n")]
