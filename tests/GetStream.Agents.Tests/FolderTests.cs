@@ -340,7 +340,6 @@ public sealed class FolderTests : IDisposable
     [InlineData("tools:\n  - lookup_order\n", "a tool group is a mapping with a name and its tools")]
     [InlineData("tools:\n  - ~\n", "a tool group is a mapping with a name and its tools")]
     [InlineData("tools:\n  - name: orders\n    tools: [a]\n    foo: 1\n", "unknown tool group setting: foo")]
-    [InlineData("tools:\n  - name: orders\n    tools: [a]\n    definitions: []\n", "unknown tool group setting: definitions")]
     [InlineData("tools:\n  - tools: [a]\n", "a tool group needs a name")]
     [InlineData("tools:\n  - name: Orders\n    tools: [a]\n", "tool group \"Orders\": " + GroupNameForm)]
     [InlineData("tools:\n  - name: 7\n    tools: [a]\n", "tool group \"7\": " + GroupNameForm)]
@@ -367,6 +366,82 @@ public sealed class FolderTests : IDisposable
         var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
 
         Assert.Equal(Path.Combine(_root, "agent.yaml") + ": " + reason, refused.Message);
+    }
+
+    private const string DefinitionsOf = "name: jean\ntools:\n  - name: device\n    tools: [get_location]\n    definitions:";
+    private const string Item = "\n      - ";
+
+    /// <summary>Every SDK refuses these rows with the same reasons.</summary>
+    [Theory]
+    [InlineData(" get_location", "tool group \"device\": definitions must be a list, one mapping for each function")]
+    [InlineData(" {name: get_location}", "tool group \"device\": definitions must be a list, one mapping for each function")]
+    [InlineData(Item + "get_location", "tool group \"device\": a tool definition is a mapping with a name and a description")]
+    [InlineData(Item + "~", "tool group \"device\": a tool definition is a mapping with a name and a description")]
+    [InlineData(Item + "{name: get_location, summary: Where.}", "unknown tool definition setting: summary")]
+    [InlineData(Item + "{name: get_location, zeta: 1, beta: 2}", "unknown tool definition setting: beta")]
+    [InlineData(Item + "{description: Where.}", "tool group \"device\": a tool definition needs a name")]
+    [InlineData(Item + "{name: \"\", description: Where.}", "tool group \"device\": a tool definition needs a name")]
+    [InlineData(Item + "{name: ~, description: Where.}", "tool group \"device\": a tool definition needs a name")]
+    [InlineData(Item + "{name: [a], description: Where.}", "tool group \"device\": a tool definition needs a name")]
+    [InlineData(Item + "{name: get_location, description: [a]}", "tool definition \"get_location\": description must be text")]
+    [InlineData(Item + "{name: get_location, display_title: {a: b}}", "tool definition \"get_location\": display_title must be text")]
+    [InlineData(Item + "{name: get_location, parameters: object}", "tool definition \"get_location\": parameters must be a JSON Schema object, such as {type: object}")]
+    [InlineData(Item + "{name: get_location, parameters: [a]}", "tool definition \"get_location\": parameters must be a JSON Schema object, such as {type: object}")]
+    [InlineData(Item + "{name: get_location, approval: Share it}", "tool definition \"get_location\": approval must be a mapping with a title")]
+    [InlineData(Item + "{name: get_location, approval: {title: Share it, button: Yes}}", "unknown approval setting: button")]
+    [InlineData(Item + "{name: get_location, approval: {title: [a]}}", "tool definition \"get_location\": approval title must be text")]
+    public void AToolDefinitionThatCannotBeReadIsRefusedWithItsReason(string definitions, string reason)
+    {
+        Write("agent.yaml", DefinitionsOf + definitions + "\n");
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": " + reason, refused.Message);
+    }
+
+    [Theory]
+    [InlineData(" []")]
+    [InlineData(" ~")]
+    [InlineData("")]
+    public void AnEmptyDefinitionsListIsLeftOut(string definitions)
+    {
+        Write("agent.yaml", DefinitionsOf + definitions + "\n");
+
+        Assert.Null(Assert.Single(Folder.Load(_root).Declaration.Tools!).Definitions);
+    }
+
+    [Fact]
+    public void ToolDefinitionTextsAreReadAsWritten()
+    {
+        Write("agent.yaml", DefinitionsOf + Item + "name: get_location\n        description: Where the person is.\n        display_title: Checking your location\n"
+            + "        approval: {title: Share your location?, message: Only your city., reason_argument: purpose, allow_title: Share, decline_title: Not now}"
+            + Item + "{name: 7, description: 42}\n");
+
+        var definitions = Assert.Single(Folder.Load(_root).Declaration.Tools!).Definitions!;
+
+        Assert.Equal(
+            [("get_location", "Where the person is.", (string?)"Checking your location"), ("7", "42", null)],
+            definitions.Select(definition => (definition.Name, definition.Description, definition.DisplayTitle)));
+        var approval = definitions[0].Approval!;
+        Assert.Equal(
+            ("Share your location?", "Only your city.", "purpose", "Share", "Not now"),
+            (approval.Title, approval.Message, approval.ReasonArgument, approval.AllowTitle, approval.DeclineTitle));
+        Assert.Null(definitions[1].Approval);
+    }
+
+    [Fact]
+    public void AToolDefinitionSettingWithNoValueIsLeftOut()
+    {
+        Write("agent.yaml", DefinitionsOf + Item + "name: get_location\n        description: \"\"\n        display_title: ~\n        parameters:\n        approval:\n"
+            + Item + "{name: list_events, approval: {}}\n");
+
+        var definitions = Assert.Single(Folder.Load(_root).Declaration.Tools!).Definitions!;
+
+        Assert.Equal(((string?)null, (string?)null, (Dictionary<string, object>?)null, (Models.SessionToolApproval?)null),
+            (definitions[0].Description, definitions[0].DisplayTitle, definitions[0].Parameters, definitions[0].Approval));
+        var empty = definitions[1].Approval!;
+        Assert.Equal(((string?)null, (string?)null, (string?)null, (string?)null, (string?)null),
+            (empty.Title, empty.Message, empty.ReasonArgument, empty.AllowTitle, empty.DeclineTitle));
     }
 
     [Fact]

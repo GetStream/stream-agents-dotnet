@@ -1276,14 +1276,18 @@ public sealed class Folder
     /// The <c>tools:</c> list of tool groups. The code reads it from a parse of the whole file, so
     /// that an alias gives the node of its anchor in any part of agent.yaml, and so that each
     /// refusal can tell the correct form for agent.yaml. The old tools mapping is refused, and the
-    /// refusal tells where each of its settings moved. This code checks only the form. The router
-    /// checks the range of output_retention and the names that two groups use.
+    /// refusal tells where each of its settings moved. The code also reads the definitions of each
+    /// group. This code checks only the form. The router checks the range of output_retention, the
+    /// names that two groups use, the name of a definition against the tools of its group, a
+    /// second definition of one name, the sizes of a definition and a blank approval title.
     /// </summary>
     private static class WrittenToolGroups
     {
         private const string NameForm = "name is a lowercase letter, then up to 62 lowercase letters, digits, - or _";
         private const string RetentionForm = "output_retention is none, a number of hours such as 12h, or a number of days such as 30d";
-        private static readonly string[] Keys = ["name", "tools", "loading", "output_retention"];
+        private static readonly string[] Keys = ["name", "tools", "loading", "output_retention", "definitions"];
+        private static readonly string[] DefinitionKeys = ["name", "description", "parameters", "display_title", "approval"];
+        private static readonly string[] ApprovalKeys = ["title", "message", "reason_argument", "allow_title", "decline_title"];
         private static readonly string[] Loadings = ["full", "summary", "deferred"];
         private static readonly System.Text.RegularExpressions.Regex GroupName = new(@"^[a-z][a-z0-9_-]{0,62}\z");
         private static readonly System.Text.RegularExpressions.Regex Retention = new(@"^(none|[1-9][0-9]*[hd])\z");
@@ -1319,15 +1323,7 @@ public sealed class Folder
             {
                 throw new YamlException("a tool group is a mapping with a name and its tools");
             }
-            var fields = new Dictionary<string, YamlNode>(StringComparer.Ordinal);
-            foreach (var (key, value) in mapping.Children)
-            {
-                fields.TryAdd(key is YamlScalarNode named ? named.Value ?? "" : "", value);
-            }
-            if (fields.Keys.Where(key => !Keys.Contains(key)).Order(StringComparer.Ordinal).FirstOrDefault() is { } unknown)
-            {
-                throw new YamlException($"unknown tool group setting: {unknown}");
-            }
+            var fields = Fields(mapping, Keys, "tool group");
             var written = fields.GetValueOrDefault("name");
             if (Empty(written))
             {
@@ -1362,7 +1358,81 @@ public sealed class Folder
                 Tools = [.. names.OfType<string>()],
                 Loading = Empty(loading) ? null : ((YamlScalarNode)loading!).Value,
                 OutputRetention = Empty(retention) ? null : ((YamlScalarNode)retention!).Value,
+                Definitions = fields.GetValueOrDefault("definitions") switch
+                {
+                    var none when Empty(none) => null,
+                    YamlSequenceNode { Children.Count: 0 } => null,
+                    YamlSequenceNode definitions => [.. definitions.Children.Select(definition => Definition(name, definition))],
+                    _ => throw new YamlException($"tool group \"{name}\": definitions must be a list, one mapping for each function"),
+                },
             };
+        }
+
+        private static ToolDefinition Definition(string group, YamlNode node)
+        {
+            if (node is not YamlMappingNode mapping)
+            {
+                throw new YamlException($"tool group \"{group}\": a tool definition is a mapping with a name and a description");
+            }
+            var fields = Fields(mapping, DefinitionKeys, "tool definition");
+            var written = fields.GetValueOrDefault("name");
+            if (Empty(written) || written is not YamlScalarNode { Value: { } name })
+            {
+                throw new YamlException($"tool group \"{group}\": a tool definition needs a name");
+            }
+            var description = Said(fields, "description", name, "description");
+            var title = Said(fields, "display_title", name, "display_title");
+            var parameters = fields.GetValueOrDefault("parameters");
+            if (!Empty(parameters) && parameters is not YamlMappingNode)
+            {
+                throw new YamlException($"tool definition \"{name}\": parameters must be a JSON Schema object, such as {{type: object}}");
+            }
+            var approval = fields.GetValueOrDefault("approval");
+            if (!Empty(approval) && approval is not YamlMappingNode)
+            {
+                throw new YamlException($"tool definition \"{name}\": approval must be a mapping with a title");
+            }
+            var asked = approval is YamlMappingNode question ? Fields(question, ApprovalKeys, "approval") : null;
+            return new ToolDefinition
+            {
+                Name = name,
+                Description = description!,
+                DisplayTitle = title,
+                Approval = asked is null ? null : new SessionToolApproval
+                {
+                    Title = Said(asked, "title", name, "approval title")!,
+                    Message = Said(asked, "message", name, "approval message"),
+                    ReasonArgument = Said(asked, "reason_argument", name, "approval reason_argument"),
+                    AllowTitle = Said(asked, "allow_title", name, "approval allow_title"),
+                    DeclineTitle = Said(asked, "decline_title", name, "approval decline_title"),
+                },
+            };
+        }
+
+        /// <summary>Returns the keys and values of a mapping. Refuses a key that is not in keys; what names the mapping.</summary>
+        private static Dictionary<string, YamlNode> Fields(YamlMappingNode mapping, string[] keys, string what)
+        {
+            var fields = new Dictionary<string, YamlNode>(StringComparer.Ordinal);
+            foreach (var (key, value) in mapping.Children)
+            {
+                fields.TryAdd(key is YamlScalarNode named ? named.Value ?? "" : "", value);
+            }
+            if (fields.Keys.Where(key => !keys.Contains(key)).Order(StringComparer.Ordinal).FirstOrDefault() is { } unknown)
+            {
+                throw new YamlException($"unknown {what} setting: {unknown}");
+            }
+            return fields;
+        }
+
+        /// <summary>Returns the text of a scalar as written, or null when it is empty. Refuses a list or a mapping.</summary>
+        private static string? Said(Dictionary<string, YamlNode> fields, string key, string definition, string label)
+        {
+            var node = fields.GetValueOrDefault(key);
+            if (Empty(node))
+            {
+                return null;
+            }
+            return node is YamlScalarNode scalar ? scalar.Value : throw new YamlException($"tool definition \"{definition}\": {label} must be text");
         }
 
         private static bool Empty(YamlNode? node) =>
