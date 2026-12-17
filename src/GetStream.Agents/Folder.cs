@@ -1382,8 +1382,11 @@ public sealed class Folder
             var fields = new Dictionary<string, object>(StringComparer.Ordinal);
             while (!parser.TryConsume<MappingEnd>(out _))
             {
-                var key = Node(parser);
-                fields[key is Scalar named ? named.Value : ""] = Node(parser);
+                var key = Node(parser) is Scalar named ? named.Value : "";
+                if (!fields.TryAdd(key, Node(parser)))
+                {
+                    throw new YamlException($"Encountered duplicate key {key}");
+                }
             }
             return fields;
         }

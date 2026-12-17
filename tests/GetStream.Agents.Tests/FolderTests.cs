@@ -388,6 +388,16 @@ public sealed class FolderTests : IDisposable
         Assert.Equal(retention, Assert.Single(Folder.Load(_root).Declaration.Tools!).OutputRetention);
     }
 
+    [Fact]
+    public void AToolGroupThatGivesASettingTwiceIsRefused()
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - name: orders\n    tools: [a]\n    tools: [b]\n");
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": Encountered duplicate key tools", refused.Message);
+    }
+
     [Theory]
     [InlineData("connectors:\n  - ~\n", "a connector needs a name")]
     [InlineData("connectors:\n  - # linear\n", "a connector needs a name")]
