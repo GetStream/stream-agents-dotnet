@@ -1366,7 +1366,7 @@ public sealed class Folder
         }
 
         private static bool Empty(YamlNode? node) =>
-            node is null or YamlScalarNode { Value: null or "" } || node is YamlScalarNode { Style: ScalarStyle.Plain, Value: { } plain } && IsNull(plain);
+            node is null or YamlScalarNode { Value: null or "" } || node is YamlScalarNode { Style: ScalarStyle.Plain, Value: { } plain } scalar && scalar.Tag != StringTag && IsNull(plain);
 
         /// <summary>Returns the text of a YAML string. Returns null for a number, a boolean, null, a list or a mapping.</summary>
         private static string? Text(YamlNode? node) =>

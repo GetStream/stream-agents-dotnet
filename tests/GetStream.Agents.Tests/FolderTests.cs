@@ -352,10 +352,14 @@ public sealed class FolderTests : IDisposable
     [InlineData("tools:\n  - name: orders\n    tools: [1]\n", "tool group \"orders\" should name its tools as text")]
     [InlineData("tools:\n  - name: orders\n    tools: [~]\n", "tool group \"orders\" should name its tools as text")]
     [InlineData("tools:\n  - name: orders\n    loading: eager\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred, not \"eager\"")]
+    [InlineData("tools:\n  - name: orders\n    loading: !!str null\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred, not \"null\"")]
+    [InlineData("tools:\n  - name: orders\n    loading: [a]\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred")]
+    [InlineData("tools:\n  - name: orders\n    loading: {a: b}\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred")]
     [InlineData("tools:\n  - name: orders\n    output_retention: 30\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"30\"")]
     [InlineData("tools:\n  - name: orders\n    output_retention: 30m\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"30m\"")]
     [InlineData("tools:\n  - name: orders\n    output_retention: 0h\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"0h\"")]
     [InlineData("tools:\n  - name: orders\n    output_retention: [a]\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm)]
+    [InlineData("tools:\n  - name: orders\n    output_retention: !!str null\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"null\"")]
     public void AToolGroupThatCannotBeReadIsRefusedWithItsReason(string declaration, string reason)
     {
         Write("agent.yaml", "name: jean\n" + declaration);
@@ -448,9 +452,21 @@ public sealed class FolderTests : IDisposable
     [Fact]
     public void AScalarTaggedAsAStringIsText()
     {
-        Write("agent.yaml", "name: jean\ntools:\n  - name: orders\n    tools: [!!str 123, !!str true]\n");
+        Write("agent.yaml", "name: jean\ntools:\n  - name: !!str null\n    tools: [!!str 123, !!str true]\n");
 
-        Assert.Equal(["123", "true"], Assert.Single(Folder.Load(_root).Declaration.Tools!).Tools);
+        var group = Assert.Single(Folder.Load(_root).Declaration.Tools!);
+
+        Assert.Equal(("null", "123,true"), (group.Name, string.Join(",", group.Tools)));
+    }
+
+    [Fact]
+    public void AQuotedScalarIsText()
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - name: \"null\"\n    loading: \"full\"\n    output_retention: '30d'\n    tools: [\"7\", 'true', \"~\"]\n");
+
+        var group = Assert.Single(Folder.Load(_root).Declaration.Tools!);
+
+        Assert.Equal(("null", "7,true,~", "full", "30d"), (group.Name, string.Join(",", group.Tools), group.Loading, group.OutputRetention));
     }
 
     [Theory]
