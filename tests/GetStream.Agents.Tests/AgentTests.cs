@@ -720,6 +720,40 @@ public sealed class AgentTests : IDisposable
     }
 
     [Fact]
+    public async Task ToolGroupsInAgentYamlAreSentOnSync()
+    {
+        await using var router = await TestRouter.StartAsync();
+
+        var synced = await SyncDeclaringAsync(router, "tools:\n  - name: orders\n    tools: [lookup_order]\n  - name: billing\n    loading: summary\n    output_retention: 30d\n    tools: [refund, invoice]\n");
+
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""[{"name":"orders","tools":["lookup_order"]},{"name":"billing","loading":"summary","output_retention":"30d","tools":["refund","invoice"]}]"""),
+            synced["tools"]), synced["tools"]?.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("llm: openai/gpt-5.6\n")]
+    [InlineData("tools:\n")]
+    public async Task ADirectoryThatSaysNothingOfToolsSendsNoToolGroups(string declaration)
+    {
+        await using var router = await TestRouter.StartAsync();
+
+        var synced = await SyncDeclaringAsync(router, declaration);
+
+        Assert.False(synced.AsObject().ContainsKey("tools"));
+    }
+
+    [Fact]
+    public async Task AnEmptyToolsListIsSentAsEmptyToClearTheStoredGroups()
+    {
+        await using var router = await TestRouter.StartAsync();
+
+        var synced = await SyncDeclaringAsync(router, "tools: []\n");
+
+        Assert.Empty(synced["tools"]!.AsArray());
+    }
+
+    [Fact]
     public async Task AConnectorNamedAloneIsASessionBindingOfEveryTool()
     {
         await using var router = await TestRouter.StartAsync();

@@ -175,6 +175,12 @@ public sealed record Declaration
     /// </summary>
     public IReadOnlyList<ConnectorDeclaration>? Connectors { get; init; }
 
+    /// <summary>
+    /// The groups of SDK functions the agent may call. Null when agent.yaml says nothing, which
+    /// leaves the stored groups; empty when it lists none, which removes them.
+    /// </summary>
+    public IReadOnlyList<ToolGroup>? Tools { get; init; }
+
     /// <summary>Words the transcriber would otherwise get wrong.</summary>
     public IReadOnlyList<string> Keyterms { get; init; } = [];
 
@@ -673,6 +679,7 @@ public sealed class Folder
             Sandbox = read.Sandbox ?? "",
             SandboxOptions = read.SandboxOptions is { } options ? SandboxOf(options, path) : null,
             Connectors = connectors,
+            Tools = read.Tools?.Items,
             Keyterms = read.Keyterms ?? [],
             Tags = read.Tags ?? [],
             Video = video,
@@ -1187,6 +1194,7 @@ public sealed class Folder
         [YamlMember(Alias = "sandbox_options")] public WrittenSandboxOptions? SandboxOptions { get; set; }
         [YamlMember(Alias = "plugins")] public object? Plugins { get; set; }
         [YamlMember(Alias = "connectors")] public WrittenConnectorList? Connectors { get; set; }
+        [YamlMember(Alias = "tools")] public WrittenToolGroupList? Tools { get; set; }
         [YamlMember(Alias = "keyterms")] public List<string>? Keyterms { get; set; }
         [YamlMember(Alias = "tags")] public Dictionary<string, string>? Tags { get; set; }
         [YamlMember(Alias = "video")] public WrittenVideo? Video { get; set; }
@@ -1261,6 +1269,133 @@ public sealed class Folder
         [YamlMember(Alias = "tools")] public List<string>? Tools { get; set; }
         [YamlMember(Alias = "connection")] public string? Connection { get; set; }
         [YamlMember(Alias = "required")] public bool? Required { get; set; }
+    }
+
+    /// <summary>
+    /// The <c>tools:</c> list of tool groups, read by hand so that each refusal names the form
+    /// agent.yaml should have. A plain null is absent. The mapping tools was before groups is
+    /// refused with where each of its settings went. Only the form is checked here: the range of
+    /// output_retention, and names used twice, are the router's to refuse.
+    /// </summary>
+    private sealed class WrittenToolGroupList : IYamlConvertible
+    {
+        private const string NameForm = "name is a lowercase letter, then up to 62 lowercase letters, digits, - or _";
+        private const string RetentionForm = "output_retention is none, a number of hours such as 12h, or a number of days such as 30d";
+        private static readonly string[] Keys = ["name", "tools", "loading", "output_retention"];
+        private static readonly string[] Loadings = ["full", "summary", "deferred"];
+        private static readonly System.Text.RegularExpressions.Regex GroupName = new("^[a-z][a-z0-9_-]{0,62}$");
+        private static readonly System.Text.RegularExpressions.Regex Retention = new("^(none|[1-9][0-9]*[hd])$");
+
+        public List<ToolGroup>? Items { get; private set; }
+
+        void IYamlConvertible.Read(IParser parser, Type expectedType, ObjectDeserializer nestedObjectDeserializer)
+        {
+            if (parser.Current is Scalar { Style: ScalarStyle.Plain } nothing && IsNull(nothing.Value))
+            {
+                parser.MoveNext();
+                return;
+            }
+            if (parser.Current is MappingStart)
+            {
+                parser.SkipThisAndNestedEvents();
+                throw new YamlException("tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group and connector");
+            }
+            if (!parser.TryConsume<SequenceStart>(out _))
+            {
+                parser.SkipThisAndNestedEvents();
+                throw new YamlException("tools must be a list of groups");
+            }
+            Items = [];
+            while (!parser.TryConsume<SequenceEnd>(out _))
+            {
+                Items.Add(Group(Node(parser)));
+            }
+        }
+
+        void IYamlConvertible.Write(IEmitter emitter, ObjectSerializer nestedObjectSerializer) =>
+            throw new NotSupportedException();
+
+        private static ToolGroup Group(object node)
+        {
+            if (node is not Dictionary<string, object> fields)
+            {
+                throw new YamlException("a tool group is a mapping with a name and its tools");
+            }
+            if (fields.Keys.Where(key => !Keys.Contains(key)).Order(StringComparer.Ordinal).FirstOrDefault() is { } unknown)
+            {
+                throw new YamlException($"unknown tool group setting: {unknown}");
+            }
+            var written = fields.GetValueOrDefault("name");
+            if (Empty(written))
+            {
+                throw new YamlException("a tool group needs a name");
+            }
+            if (Text(written) is not { } name || !GroupName.IsMatch(name))
+            {
+                throw new YamlException(written is Scalar given ? $"tool group \"{given.Value}\": {NameForm}" : $"a tool group {NameForm}");
+            }
+            if (fields.GetValueOrDefault("tools") is not List<object> { Count: > 0 } tools)
+            {
+                throw new YamlException($"tool group \"{name}\" names no tools");
+            }
+            var names = tools.Select(Text).ToList();
+            if (names.Contains(null))
+            {
+                throw new YamlException($"tool group \"{name}\" should name its tools as text");
+            }
+            var loading = fields.GetValueOrDefault("loading");
+            if (!Empty(loading) && !(loading is Scalar listed && Loadings.Contains(listed.Value)))
+            {
+                throw new YamlException($"tool group \"{name}\": loading is full, summary, deferred" + (loading is Scalar shown ? $", not \"{shown.Value}\"" : ""));
+            }
+            var retention = fields.GetValueOrDefault("output_retention");
+            if (!Empty(retention) && !(Text(retention) is { } kept && Retention.IsMatch(kept)))
+            {
+                throw new YamlException($"tool group \"{name}\": {RetentionForm}" + (retention is Scalar shown ? $", not \"{shown.Value}\"" : ""));
+            }
+            return new ToolGroup
+            {
+                Name = name,
+                Tools = [.. names.OfType<string>()],
+                Loading = Empty(loading) ? null : ((Scalar)loading!).Value,
+                OutputRetention = Empty(retention) ? null : ((Scalar)retention!).Value,
+            };
+        }
+
+        /// <summary>A node as written: its scalar, a list for a sequence, or the fields of a mapping.</summary>
+        private static object Node(IParser parser)
+        {
+            if (parser.TryConsume<Scalar>(out var scalar))
+            {
+                return scalar;
+            }
+            if (parser.TryConsume<SequenceStart>(out _))
+            {
+                var items = new List<object>();
+                while (!parser.TryConsume<SequenceEnd>(out _))
+                {
+                    items.Add(Node(parser));
+                }
+                return items;
+            }
+            parser.Consume<MappingStart>();
+            var fields = new Dictionary<string, object>(StringComparer.Ordinal);
+            while (!parser.TryConsume<MappingEnd>(out _))
+            {
+                var key = Node(parser);
+                fields[key is Scalar named ? named.Value : ""] = Node(parser);
+            }
+            return fields;
+        }
+
+        private static bool Empty(object? node) =>
+            node is null or Scalar { Value: "" } || node is Scalar { Style: ScalarStyle.Plain } plain && IsNull(plain.Value);
+
+        /// <summary>The text of a YAML string; null for a number, a boolean, null, a list or a mapping.</summary>
+        private static string? Text(object? node) =>
+            node is Scalar scalar && !(scalar.Style == ScalarStyle.Plain && (IsNull(scalar.Value) || NotAString.IsMatch(scalar.Value)))
+                ? scalar.Value
+                : null;
     }
 
     private sealed class WrittenVideo
@@ -1342,14 +1477,14 @@ public sealed class Folder
 
         void IYamlConvertible.Write(IEmitter emitter, ObjectSerializer nestedObjectSerializer) =>
             throw new NotSupportedException();
-
-        private static bool IsNull(string plain) => plain is "" or "~" or "null" or "Null" or "NULL";
-
-        /// <summary>A plain scalar YAML 1.2's core schema reads as a boolean or a number.</summary>
-        private static readonly System.Text.RegularExpressions.Regex NotAString = new(
-            @"^(?:true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$",
-            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
+
+    private static bool IsNull(string plain) => plain is "" or "~" or "null" or "Null" or "NULL";
+
+    /// <summary>A plain scalar YAML 1.2's core schema reads as a boolean or a number.</summary>
+    private static readonly System.Text.RegularExpressions.Regex NotAString = new(
+        @"^(?:true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private sealed class WrittenSandboxOptions
     {
