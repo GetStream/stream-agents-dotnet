@@ -448,7 +448,7 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
-    public void ParametersKeepTheirYamlTypes()
+    public void ParametersHaveTheirYamlTypes()
     {
         Write("agent.yaml", DefinitionsOf + Item + "name: get_location\n        parameters:\n"
             + "          n: ~\n          e:\n          b1: true\n          b2: FALSE\n          i: 42\n          neg: -3\n          o: 0o17\n          h: 0x1F\n"

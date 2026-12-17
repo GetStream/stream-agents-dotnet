@@ -1277,9 +1277,10 @@ public sealed class Folder
     /// that an alias gives the node of its anchor in any part of agent.yaml, and so that each
     /// refusal can tell the correct form for agent.yaml. The old tools mapping is refused, and the
     /// refusal tells where each of its settings moved. The code also reads the definitions of each
-    /// group. This code checks only the form. The router checks the range of output_retention, the
-    /// names that two groups use, the name of a definition against the tools of its group, a
-    /// second definition of one name, the sizes of a definition and a blank approval title.
+    /// group. This code checks only the form. The router checks the range of output_retention and
+    /// the names that two groups use. It also checks the name of a definition against the tools of
+    /// its group, a second definition of one name, the sizes of a definition and a blank approval
+    /// title.
     /// </summary>
     private static class WrittenToolGroups
     {
@@ -1380,8 +1381,8 @@ public sealed class Folder
             {
                 throw new YamlException($"tool group \"{group}\": a tool definition needs a name");
             }
-            var description = Said(fields, "description", name, "description");
-            var title = Said(fields, "display_title", name, "display_title");
+            var description = ReadText(fields, "description", name, "description");
+            var title = ReadText(fields, "display_title", name, "display_title");
             var parameters = fields.GetValueOrDefault("parameters");
             if (!Empty(parameters) && parameters is not YamlMappingNode)
             {
@@ -1392,27 +1393,28 @@ public sealed class Folder
             {
                 throw new YamlException($"tool definition \"{name}\": approval must be a mapping with a title");
             }
-            var asked = approval is YamlMappingNode question ? Fields(question, ApprovalKeys, "approval") : null;
+            var approvalFields = approval is YamlMappingNode approvalNode ? Fields(approvalNode, ApprovalKeys, "approval") : null;
             return new ToolDefinition
             {
                 Name = name,
                 Description = description!,
                 DisplayTitle = title,
                 Parameters = parameters is YamlMappingNode schema ? (Dictionary<string, object>)Value(schema)! : null,
-                Approval = asked is null ? null : new SessionToolApproval
+                Approval = approvalFields is null ? null : new SessionToolApproval
                 {
-                    Title = Said(asked, "title", name, "approval title")!,
-                    Message = Said(asked, "message", name, "approval message"),
-                    ReasonArgument = Said(asked, "reason_argument", name, "approval reason_argument"),
-                    AllowTitle = Said(asked, "allow_title", name, "approval allow_title"),
-                    DeclineTitle = Said(asked, "decline_title", name, "approval decline_title"),
+                    Title = ReadText(approvalFields, "title", name, "approval title")!,
+                    Message = ReadText(approvalFields, "message", name, "approval message"),
+                    ReasonArgument = ReadText(approvalFields, "reason_argument", name, "approval reason_argument"),
+                    AllowTitle = ReadText(approvalFields, "allow_title", name, "approval allow_title"),
+                    DeclineTitle = ReadText(approvalFields, "decline_title", name, "approval decline_title"),
                 },
             };
         }
 
         /// <summary>
-        /// Returns a node as a JSON value, with the types of the YAML 1.2 core schema: a plain null is
-        /// null, a plain boolean or number keeps its type, and a quoted or tagged scalar is a string.
+        /// Returns a node as a JSON value. It uses the types of the YAML 1.2 core schema. A plain null
+        /// is null. A plain boolean or number has its own type. A quoted scalar or a !!str scalar is a
+        /// string.
         /// </summary>
         private static object? Value(YamlNode node) => node switch
         {
@@ -1429,8 +1431,8 @@ public sealed class Folder
             _ => null,
         };
 
-        /// <summary>Returns the keys and values of a mapping. Refuses a key that is not in keys; what names the mapping.</summary>
-        private static Dictionary<string, YamlNode> Fields(YamlMappingNode mapping, string[] keys, string what)
+        /// <summary>Returns the keys and values of a mapping. Throws a YamlException for a key that is not in keys. The label is the kind of mapping in the message.</summary>
+        private static Dictionary<string, YamlNode> Fields(YamlMappingNode mapping, string[] keys, string label)
         {
             var fields = new Dictionary<string, YamlNode>(StringComparer.Ordinal);
             foreach (var (key, value) in mapping.Children)
@@ -1439,13 +1441,13 @@ public sealed class Folder
             }
             if (fields.Keys.Where(key => !keys.Contains(key)).Order(StringComparer.Ordinal).FirstOrDefault() is { } unknown)
             {
-                throw new YamlException($"unknown {what} setting: {unknown}");
+                throw new YamlException($"unknown {label} setting: {unknown}");
             }
             return fields;
         }
 
         /// <summary>Returns the text of a scalar as written, or null when it is empty. Refuses a list or a mapping.</summary>
-        private static string? Said(Dictionary<string, YamlNode> fields, string key, string definition, string label)
+        private static string? ReadText(Dictionary<string, YamlNode> fields, string key, string definition, string label)
         {
             var node = fields.GetValueOrDefault(key);
             if (Empty(node))
