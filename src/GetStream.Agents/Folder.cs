@@ -177,8 +177,8 @@ public sealed record Declaration
 
     /// <summary>
     /// The groups of SDK functions that the agent can call. This is null when agent.yaml has no
-    /// tools setting. Then the stored groups do not change. This is empty when agent.yaml contains
-    /// no groups. Then the router removes the stored groups.
+    /// tools setting or a null one. Then the stored groups do not change. This is empty for
+    /// <c>tools: []</c>. Then the router removes the stored groups.
     /// </summary>
     public IReadOnlyList<ToolGroup>? Tools { get; init; }
 
@@ -1285,17 +1285,18 @@ public sealed class Folder
         private const string RetentionForm = "output_retention is none, a number of hours such as 12h, or a number of days such as 30d";
         private static readonly string[] Keys = ["name", "tools", "loading", "output_retention"];
         private static readonly string[] Loadings = ["full", "summary", "deferred"];
-        private static readonly System.Text.RegularExpressions.Regex GroupName = new("^[a-z][a-z0-9_-]{0,62}$");
-        private static readonly System.Text.RegularExpressions.Regex Retention = new("^(none|[1-9][0-9]*[hd])$");
+        private static readonly System.Text.RegularExpressions.Regex GroupName = new(@"^[a-z][a-z0-9_-]{0,62}\z");
+        private static readonly System.Text.RegularExpressions.Regex Retention = new(@"^(none|[1-9][0-9]*[hd])\z");
+        private static readonly TagName StringTag = new("tag:yaml.org,2002:str");
 
         public static List<ToolGroup> Read(string written, string path)
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(written));
-            var tools = ((YamlMappingNode)stream.Documents[0].RootNode).Children
-                .First(pair => pair.Key is YamlScalarNode { Value: "tools" }).Value;
             try
             {
+                var stream = new YamlStream();
+                stream.Load(new StringReader(written));
+                var tools = ((YamlMappingNode)stream.Documents[0].RootNode).Children
+                    .First(pair => pair.Key is YamlScalarNode { Value: "tools" }).Value;
                 if (tools is YamlMappingNode)
                 {
                     throw new YamlException("tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group and connector");
@@ -1369,7 +1370,8 @@ public sealed class Folder
 
         /// <summary>Returns the text of a YAML string. Returns null for a number, a boolean, null, a list or a mapping.</summary>
         private static string? Text(YamlNode? node) =>
-            node is YamlScalarNode { Value: { } value } scalar && !(scalar.Style == ScalarStyle.Plain && (IsNull(value) || NotAString.IsMatch(value)))
+            node is YamlScalarNode { Value: { } value } scalar
+                && (scalar.Tag == StringTag || !(scalar.Style == ScalarStyle.Plain && (IsNull(value) || NotAString.IsMatch(value))))
                 ? value
                 : null;
     }

@@ -423,6 +423,36 @@ public sealed class FolderTests : IDisposable
         Assert.Equal(Path.Combine(_root, "agent.yaml") + ": a tool group is a mapping with a name and its tools", refused.Message);
     }
 
+    [Fact]
+    public void AFileThatTheToolGroupParseRefusesIsAConfigurationError()
+    {
+        Write("agent.yaml", "name: jean\nfloor_control: {model: a, model: b}\ntools:\n  - name: orders\n    tools: [a]\n");
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.StartsWith(Path.Combine(_root, "agent.yaml") + ": ", refused.Message);
+    }
+
+    [Theory]
+    [InlineData("name: \"orders\\n\"\n    tools: [a]\n", "tool group \"orders\n\": " + GroupNameForm)]
+    [InlineData("name: orders\n    output_retention: \"30d\\n\"\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"30d\n\"")]
+    public void AValueThatEndsInANewLineIsRefused(string group, string reason)
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - " + group);
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": " + reason, refused.Message);
+    }
+
+    [Fact]
+    public void AScalarTaggedAsAStringIsText()
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - name: orders\n    tools: [!!str 123, !!str true]\n");
+
+        Assert.Equal(["123", "true"], Assert.Single(Folder.Load(_root).Declaration.Tools!).Tools);
+    }
+
     [Theory]
     [InlineData("connectors:\n  - ~\n", "a connector needs a name")]
     [InlineData("connectors:\n  - # linear\n", "a connector needs a name")]
