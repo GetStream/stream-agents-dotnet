@@ -329,6 +329,146 @@ public sealed class FolderTests : IDisposable
         Assert.Empty(Folder.Load(_root).Declaration.Connectors!);
     }
 
+    private const string GroupNameForm = "name is a lowercase letter, then up to 62 lowercase letters, digits, - or _";
+    private const string RetentionForm = "output_retention is none, a number of hours such as 12h, or a number of days such as 30d";
+
+    /// <summary>Every SDK refuses these rows with the same reasons.</summary>
+    [Theory]
+    [InlineData("tools:\n  progressive: true\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group")]
+    [InlineData("tools: {}\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group")]
+    [InlineData("tools: lookup_order\n", "tools must be a list of groups")]
+    [InlineData("tools:\n  - lookup_order\n", "a tool group is a mapping with a name and its tools")]
+    [InlineData("tools:\n  - ~\n", "a tool group is a mapping with a name and its tools")]
+    [InlineData("tools:\n  - name: orders\n    tools: [a]\n    foo: 1\n", "unknown tool group setting: foo")]
+    [InlineData("tools:\n  - name: orders\n    tools: [a]\n    definitions: []\n", "unknown tool group setting: definitions")]
+    [InlineData("tools:\n  - tools: [a]\n", "a tool group needs a name")]
+    [InlineData("tools:\n  - name: Orders\n    tools: [a]\n", "tool group \"Orders\": " + GroupNameForm)]
+    [InlineData("tools:\n  - name: 7\n    tools: [a]\n", "tool group \"7\": " + GroupNameForm)]
+    [InlineData("tools:\n  - name: {a: b}\n    tools: [a]\n", "a tool group " + GroupNameForm)]
+    [InlineData("tools:\n  - name: orders\n", "tool group \"orders\" names no tools")]
+    [InlineData("tools:\n  - name: orders\n    tools: []\n", "tool group \"orders\" names no tools")]
+    [InlineData("tools:\n  - name: orders\n    tools: a\n", "tool group \"orders\" names no tools")]
+    [InlineData("tools:\n  - name: orders\n    tools: [{a: b}]\n", "tool group \"orders\" should name its tools as text")]
+    [InlineData("tools:\n  - name: orders\n    tools: [1]\n", "tool group \"orders\" should name its tools as text")]
+    [InlineData("tools:\n  - name: orders\n    tools: [~]\n", "tool group \"orders\" should name its tools as text")]
+    [InlineData("tools:\n  - name: orders\n    loading: eager\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred, not \"eager\"")]
+    [InlineData("tools:\n  - name: orders\n    loading: !!str null\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred, not \"null\"")]
+    [InlineData("tools:\n  - name: orders\n    loading: [a]\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred")]
+    [InlineData("tools:\n  - name: orders\n    loading: {a: b}\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred")]
+    [InlineData("tools:\n  - name: orders\n    output_retention: 30\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"30\"")]
+    [InlineData("tools:\n  - name: orders\n    output_retention: 30m\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"30m\"")]
+    [InlineData("tools:\n  - name: orders\n    output_retention: 0h\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"0h\"")]
+    [InlineData("tools:\n  - name: orders\n    output_retention: [a]\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm)]
+    [InlineData("tools:\n  - name: orders\n    output_retention: !!str null\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"null\"")]
+    public void AToolGroupThatCannotBeReadIsRefusedWithItsReason(string declaration, string reason)
+    {
+        Write("agent.yaml", "name: jean\n" + declaration);
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": " + reason, refused.Message);
+    }
+
+    [Fact]
+    public void ToolGroupsAreReadAndAnEmptySettingIsLeftOut()
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - name: orders\n    tools: [lookup_order]\n  - name: billing\n    loading: summary\n    output_retention: 30d\n    tools: [refund, invoice]\n  - name: notes\n    loading: ~\n    output_retention: ~\n    tools: [a]\n");
+
+        var groups = Folder.Load(_root).Declaration.Tools!;
+
+        Assert.Equal(
+            [("orders", "lookup_order", null, null), ("billing", "refund,invoice", "summary", "30d"), ("notes", "a", null, null)],
+            groups.Select(group => (group.Name, string.Join(",", group.Tools), group.Loading, group.OutputRetention)));
+    }
+
+    /// <summary>The router checks the range of output_retention. The SDK checks only its form.</summary>
+    [Theory]
+    [InlineData("none")]
+    [InlineData("3651d")]
+    public void AnOutputRetentionOfTheRightFormLoads(string retention)
+    {
+        Write("agent.yaml", $"name: jean\ntools:\n  - name: orders\n    output_retention: {retention}\n    tools: [a]\n");
+
+        Assert.Equal(retention, Assert.Single(Folder.Load(_root).Declaration.Tools!).OutputRetention);
+    }
+
+    [Fact]
+    public void AToolGroupWithADuplicateSettingIsRefused()
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - name: orders\n    tools: [a]\n    tools: [b]\n");
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": Encountered duplicate key tools", refused.Message);
+    }
+
+    [Fact]
+    public void ToolGroupsThatUseAnAliasLoad()
+    {
+        Write("agent.yaml", "name: jean\nconnectors:\n  - name: &g github\ntools:\n"
+            + "  - name: &n orders\n    loading: &l summary\n    output_retention: &r 30d\n    tools: &t [&x billing]\n"
+            + "  - name: *x\n    loading: *l\n    output_retention: *r\n    tools: [*n, *g]\n"
+            + "  - name: refunds\n    tools: *t\n");
+
+        var groups = Folder.Load(_root).Declaration.Tools!;
+
+        Assert.Equal(
+            [("orders", "billing", "summary", "30d"), ("billing", "orders,github", "summary", "30d"), ("refunds", "billing", null, null)],
+            groups.Select(group => (group.Name, string.Join(",", group.Tools), group.Loading, group.OutputRetention)));
+    }
+
+    [Fact]
+    public void AToolsAliasIsCheckedAsTheListItNames()
+    {
+        Write("agent.yaml", "name: jean\nconnectors:\n  - name: github\n    tools: &x [a]\ntools: *x\n");
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": a tool group is a mapping with a name and its tools", refused.Message);
+    }
+
+    [Fact]
+    public void AFileThatTheToolGroupParseRefusesIsAConfigurationError()
+    {
+        Write("agent.yaml", "name: jean\nfloor_control: {model: a, model: b}\ntools:\n  - name: orders\n    tools: [a]\n");
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.StartsWith(Path.Combine(_root, "agent.yaml") + ": ", refused.Message);
+    }
+
+    [Theory]
+    [InlineData("name: \"orders\\n\"\n    tools: [a]\n", "tool group \"orders\n\": " + GroupNameForm)]
+    [InlineData("name: orders\n    output_retention: \"30d\\n\"\n    tools: [a]\n", "tool group \"orders\": " + RetentionForm + ", not \"30d\n\"")]
+    public void AValueThatEndsInANewLineIsRefused(string group, string reason)
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - " + group);
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": " + reason, refused.Message);
+    }
+
+    [Fact]
+    public void AScalarTaggedAsAStringIsText()
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - name: !!str null\n    tools: [!!str 123, !!str true]\n");
+
+        var group = Assert.Single(Folder.Load(_root).Declaration.Tools!);
+
+        Assert.Equal(("null", "123,true"), (group.Name, string.Join(",", group.Tools)));
+    }
+
+    [Fact]
+    public void AQuotedScalarIsText()
+    {
+        Write("agent.yaml", "name: jean\ntools:\n  - name: \"null\"\n    loading: \"full\"\n    output_retention: '30d'\n    tools: [\"7\", 'true', \"~\"]\n");
+
+        var group = Assert.Single(Folder.Load(_root).Declaration.Tools!);
+
+        Assert.Equal(("null", "7,true,~", "full", "30d"), (group.Name, string.Join(",", group.Tools), group.Loading, group.OutputRetention));
+    }
+
     [Theory]
     [InlineData("connectors:\n  - ~\n", "a connector needs a name")]
     [InlineData("connectors:\n  - # linear\n", "a connector needs a name")]
