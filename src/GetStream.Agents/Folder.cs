@@ -176,8 +176,9 @@ public sealed record Declaration
     public IReadOnlyList<ConnectorDeclaration>? Connectors { get; init; }
 
     /// <summary>
-    /// The groups of SDK functions the agent may call. Null when agent.yaml says nothing, which
-    /// leaves the stored groups; empty when it lists none, which removes them.
+    /// The groups of SDK functions that the agent can call. This is null when agent.yaml has no
+    /// tools setting. Then the stored groups do not change. This is empty when agent.yaml contains
+    /// no groups. Then the router removes the stored groups.
     /// </summary>
     public IReadOnlyList<ToolGroup>? Tools { get; init; }
 
@@ -1272,10 +1273,11 @@ public sealed class Folder
     }
 
     /// <summary>
-    /// The <c>tools:</c> list of tool groups, read by hand so that each refusal names the form
-    /// agent.yaml should have. A plain null is absent. The mapping tools was before groups is
-    /// refused with where each of its settings went. Only the form is checked here: the range of
-    /// output_retention, and names used twice, are the router's to refuse.
+    /// The <c>tools:</c> list of tool groups. The code reads it by hand, so that each refusal can
+    /// tell the correct form for agent.yaml. A plain null is the same as no tools setting. The old
+    /// tools mapping is refused, and the refusal tells where each of its settings moved. This code
+    /// checks only the form. The router checks the range of output_retention and the names that
+    /// two groups use.
     /// </summary>
     private sealed class WrittenToolGroupList : IYamlConvertible
     {
@@ -1349,7 +1351,7 @@ public sealed class Folder
                 throw new YamlException($"tool group \"{name}\": loading is full, summary, deferred" + (loading is Scalar shown ? $", not \"{shown.Value}\"" : ""));
             }
             var retention = fields.GetValueOrDefault("output_retention");
-            if (!Empty(retention) && !(Text(retention) is { } kept && Retention.IsMatch(kept)))
+            if (!Empty(retention) && !(Text(retention) is { } retentionText && Retention.IsMatch(retentionText)))
             {
                 throw new YamlException($"tool group \"{name}\": {RetentionForm}" + (retention is Scalar shown ? $", not \"{shown.Value}\"" : ""));
             }
@@ -1394,7 +1396,7 @@ public sealed class Folder
         private static bool Empty(object? node) =>
             node is null or Scalar { Value: "" } || node is Scalar { Style: ScalarStyle.Plain } plain && IsNull(plain.Value);
 
-        /// <summary>The text of a YAML string; null for a number, a boolean, null, a list or a mapping.</summary>
+        /// <summary>Returns the text of a YAML string. Returns null for a number, a boolean, null, a list or a mapping.</summary>
         private static string? Text(object? node) =>
             node is Scalar scalar && !(scalar.Style == ScalarStyle.Plain && (IsNull(scalar.Value) || NotAString.IsMatch(scalar.Value)))
                 ? scalar.Value

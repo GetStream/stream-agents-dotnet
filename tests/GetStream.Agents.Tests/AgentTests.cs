@@ -734,7 +734,7 @@ public sealed class AgentTests : IDisposable
     [Theory]
     [InlineData("llm: openai/gpt-5.6\n")]
     [InlineData("tools:\n")]
-    public async Task ADirectoryThatSaysNothingOfToolsSendsNoToolGroups(string declaration)
+    public async Task ADirectoryWithNoToolsSettingSendsNoToolGroups(string declaration)
     {
         await using var router = await TestRouter.StartAsync();
 

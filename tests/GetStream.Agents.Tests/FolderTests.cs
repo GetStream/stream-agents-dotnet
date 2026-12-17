@@ -332,7 +332,7 @@ public sealed class FolderTests : IDisposable
     private const string GroupNameForm = "name is a lowercase letter, then up to 62 lowercase letters, digits, - or _";
     private const string RetentionForm = "output_retention is none, a number of hours such as 12h, or a number of days such as 30d";
 
-    /// <summary>The same rows, with the same reasons, as in every other SDK.</summary>
+    /// <summary>Every SDK refuses these rows with the same reasons.</summary>
     [Theory]
     [InlineData("tools:\n  progressive: true\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group and connector")]
     [InlineData("tools: {}\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group and connector")]
@@ -377,7 +377,7 @@ public sealed class FolderTests : IDisposable
             groups.Select(group => (group.Name, string.Join(",", group.Tools), group.Loading, group.OutputRetention)));
     }
 
-    /// <summary>The range of output_retention is the router's to check, not the file's.</summary>
+    /// <summary>The router checks the range of output_retention. The SDK checks only its form.</summary>
     [Theory]
     [InlineData("none")]
     [InlineData("3651d")]
@@ -389,7 +389,7 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
-    public void AToolGroupThatGivesASettingTwiceIsRefused()
+    public void AToolGroupWithADuplicateSettingIsRefused()
     {
         Write("agent.yaml", "name: jean\ntools:\n  - name: orders\n    tools: [a]\n    tools: [b]\n");
 
