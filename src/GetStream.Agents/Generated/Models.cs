@@ -966,6 +966,9 @@ namespace GetStream.Agents.Models
         [System.Text.Json.Serialization.JsonPropertyName("left_out_connectors")]
         public System.Collections.Generic.List<LeftOutConnector>? LeftOutConnectors { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("limits")]
+        public AgentLimits? Limits { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("llm")]
         public string? Llm { get; set; } = default!;
 
@@ -1166,6 +1169,12 @@ namespace GetStream.Agents.Models
 
         [System.Text.Json.Serialization.JsonPropertyName("knowledge_namespace")]
         public string? KnowledgeNamespace { get; set; } = default!;
+
+        /// <summary>
+        /// Replaces the stored limits whole. Left out or null, the stored limits stay; an empty object resets every limit back to the router defaults.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("limits")]
+        public AgentLimits? Limits { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("llm")]
         public string? Llm { get; set; } = default!;
@@ -1390,6 +1399,12 @@ namespace GetStream.Agents.Models
         public string? KnowledgeNamespace { get; set; } = default!;
 
         /// <summary>
+        /// Safety limits on concurrent sessions, voice session duration, and voice idle timeout. If you do not set it in an update, the stored limits do not change. If you set it, it replaces all stored limits. With an empty object, the router resets every limit to its default.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("limits")]
+        public AgentLimits? Limits { get; set; } = default!;
+
+        /// <summary>
         /// The model that answers in the conversation, as a provider/model or a shortcut.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("llm")]
@@ -1554,7 +1569,7 @@ namespace GetStream.Agents.Models
     }
 
     /// <summary>
-    /// A connector whose tools an agent config can use, under an alias. The binding allows the tools in tools, each pinned to a schema digest, or the tools that match tool_patterns.
+    /// A connector whose tools an agent config can use, under an alias. The binding allows the tools in tools, each pinned to a schema digest, or the tools that match tool_patterns. For a tool in require_approval, if nobody can approve, the router refuses the call at once. Nobody can approve in an incognito session or in a session for an MCP event. If a person declines or does not answer in 10 minutes, the router does not send the call.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class AgentConnectorBinding
@@ -1600,7 +1615,7 @@ namespace GetStream.Agents.Models
         public ConnectorBindingPolicy? Policy { get; set; } = default!;
 
         /// <summary>
-        /// The names or glob patterns of the tools of the binding that a person must approve for each call, for example create_issue or delete_*. The session user approves with tool_approval on the session socket. In a channel of a chat_channels type, the writer of the message that the reply answers approves. If nobody can approve, for example in an incognito session or a session for an MCP event, the router refuses the call at once. If the person declines or does not answer in 10 minutes, the router does not send the call. Each entry must match a tool of the binding. If sandbox is true, the list must be empty.
+        /// The names or glob patterns of the tools of the binding that a person must approve for each call, for example create_issue or delete_*. The session user approves with tool_approval on the session socket. In a channel of a chat_channels type, the writer of the message that the reply answers approves. Each entry must match a tool of the binding. If sandbox is true, the list must be empty.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("require_approval")]
         public System.Collections.Generic.List<string>? RequireApproval { get; set; } = default!;
@@ -1734,6 +1749,33 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("user_name")]
         public string? UserName { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// Safety limits on concurrent sessions, voice session duration, and voice idle timeout. Omitted fields take the router defaults (100 concurrent, 1800 seconds / 30 minutes duration, 60 seconds idle timeout); 0 means unlimited for max_concurrent and max_duration_seconds, while max_idle_timeout_seconds must be at least 1.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class AgentLimits
+    {
+
+        /// <summary>
+        /// Maximum number of concurrent sessions running this agent at once. Omitted is 100; 0 means unlimited.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_concurrent")]
+        public int? MaxConcurrent { get; set; } = default!;
+
+        /// <summary>
+        /// Maximum duration of a voice session in seconds before the router ends the call automatically. Omitted is 1800 (30 minutes); 0 means unlimited. Can be overridden per call through the session API.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_duration_seconds")]
+        public int? MaxDurationSeconds { get; set; } = default!;
+
+        /// <summary>
+        /// Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_idle_timeout_seconds")]
+        public int? MaxIdleTimeoutSeconds { get; set; } = default!;
 
     }
 
@@ -2596,7 +2638,7 @@ namespace GetStream.Agents.Models
         public System.DateTimeOffset ExpiresAt { get; set; } = default!;
 
         /// <summary>
-        /// The token for the launch page. Send it to the page with postMessage from the origin of return_url or of the dashboard. Do not put it in a query string. A native app puts it in the fragment of launch_url. The router binds the consent to the first browser that sends the token, and refuses a second handoff.
+        /// The token for the launch page. Send it to the page with postMessage from the origin of return_url or of the dashboard. Do not put it in a query string. A native app, or the local page of a CLI with an http loopback return_url, puts it in the fragment of launch_url. The router binds the consent to the first browser that sends the token, and refuses a second handoff.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("handoff_token")]
         public string HandoffToken { get; set; } = default!;
@@ -3521,6 +3563,9 @@ namespace GetStream.Agents.Models
 
     }
 
+    /// <summary>
+    /// A campaign calls a list of contacts with one agent config. Examples of paused_reason: "telephony_suspended", "account_suspended", "insufficient_credits", "system_limit_reached", "spend_limit_reached", "user_limit_reached", "spend_check_unavailable". With stream_app_disconnected or stream_app_moved, the Stream app was disconnected or moved. With config_missing, the agent config was deleted. With session_refused, a session of the agent config cannot start. With voicemail_needs_exact_words, the step leaves a voicemail message. The agent config changed to speech-to-speech.
+    /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class Campaign
     {
@@ -3574,7 +3619,7 @@ namespace GetStream.Agents.Models
         public string Name { get; set; } = default!;
 
         /// <summary>
-        /// The code of the refusal that made the router pause the campaign. Examples: "telephony_suspended", "account_suspended", "insufficient_credits", "system_limit_reached", "spend_limit_reached", "user_limit_reached", "spend_check_unavailable". With stream_app_disconnected or stream_app_moved, the Stream app was disconnected or moved. With config_missing, the agent config was deleted. With session_refused, the agent config makes sessions that cannot start. With voicemail_needs_exact_words, the step leaves a voicemail message, and the agent config changed to speech-to-speech. It is absent if the campaign is not paused or if you paused it.
+        /// The code of the refusal that made the router pause the campaign. It is absent if the campaign is not paused or if you paused it.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("paused_reason")]
         public string? PausedReason { get; set; } = default!;
@@ -4635,7 +4680,7 @@ namespace GetStream.Agents.Models
         public string RequestId { get; set; } = default!;
 
         /// <summary>
-        /// The state of the response when the router answered the request: thinking, provider_reasoning, tools, writing, completed, failed or interrupted. The router does not run an interrupted command again.
+        /// The state of the command when the router answered the request: queued, thinking, writing, tools, completed, failed, cancelled or interrupted. The router does not run an interrupted command again.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("state")]
         public string State { get; set; } = default!;
@@ -5190,7 +5235,7 @@ namespace GetStream.Agents.Models
         public System.Collections.Generic.List<string>? NeedsScopes { get; set; } = default!;
 
         /// <summary>
-        /// If true, the latest revision of the connector declares that the tool only reads data. An agent config can grant such a tool of a sensitive connector by name without require_approval.
+        /// If true, the tool only reads data: on the latest revision of the connector for MCP tools, and on both the connection's revision (at this digest) and the latest revision for HTTP tools. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("read_only")]
         public bool ReadOnly { get; set; } = default!;
@@ -5391,7 +5436,7 @@ namespace GetStream.Agents.Models
     {
 
         /// <summary>
-        /// The names of the tools for which the router checks the granted scopes. Each name must be a tool of the connection. By default, the router checks all tools of the connection.
+        /// The names of the tools to check the granted scopes for. Leave it out to check every tool the connection lists. A name may also be a tool that the provider lists only once the grant has its scopes. If the app set its scopes with PUT /v1/agents/connectors/{id}/scopes, leaving it out also checks those hidden tools. If you send an empty list, the router checks no tool.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("tools")]
         public System.Collections.Generic.List<string>? Tools { get; set; } = default!;
@@ -5466,7 +5511,13 @@ namespace GetStream.Agents.Models
         public bool? OwnerEmail { get; set; } = default!;
 
         /// <summary>
-        /// The provider app of the customer that signs the events of this channel. Set its ID and secret as provider_app_id and signing_secret in the OAuth client of the connector. At the provider, set the events URL to events_url_prefix and the ID. It is absent if the connector is not a channel, or if the operator secret signs the events.
+        /// The owner types that a connection to the connector can have. When you create a connection, set owner.type to one of them.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("owners")]
+        public System.Collections.Generic.List<string> Owners { get; set; } = new System.Collections.Generic.List<string>();
+
+        /// <summary>
+        /// Your own app at the provider. It sends its events to the router. Set its ID and secret as provider_app_id and signing_secret in the OAuth client of the connector. At the provider, set the events URL to events_url_prefix followed by the ID. It is absent if the connector reads no events from your own app.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("provider_app")]
         public ConnectorProviderAppFields? ProviderApp { get; set; } = default!;
@@ -6227,14 +6278,14 @@ namespace GetStream.Agents.Models
     }
 
     /// <summary>
-    /// The provider app of the customer that the router uses to verify the events of a channel.
+    /// Your own app at the provider. The router checks the events of this app with its signing secret.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class ConnectorProviderAppFields
     {
 
         /// <summary>
-        /// The URL where your provider app sends events, without the ID of the app: ROUTER_PUBLIC_URL followed by /v1/connectors/events/{id}/, where {id} is the ID of the connector. Add your provider_app_id at the end. For a Meta app, it is the Callback URL of the webhook. It is absent if ROUTER_PUBLIC_URL is not set.
+        /// The URL where your provider app sends events, without the ID of the app: ROUTER_PUBLIC_URL followed by /v1/connectors/events/{id}/, where {id} is the ID of the connector. Add your provider_app_id at the end. For a Meta app, it is the Callback URL of the webhook. For a Slack app, it is the Request URL under Event Subscriptions. It is absent if ROUTER_PUBLIC_URL is not set.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("events_url_prefix")]
         public System.Uri? EventsUrlPrefix { get; set; } = default!;
@@ -7232,6 +7283,12 @@ namespace GetStream.Agents.Models
         public string? Llm { get; set; } = default!;
 
         /// <summary>
+        /// The maximum duration of a voice call on this session in seconds before the router ends it automatically. It replaces limits.max_duration_seconds of the agent config. Only a server-side caller can set it. By default, the session uses the limit of the config (1800 seconds). The value 0 means unlimited.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_duration_seconds")]
+        public int? MaxDurationSeconds { get; set; } = default!;
+
+        /// <summary>
         /// The maximum number of tokens in one response of the model. Only a server-side caller can set it.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("max_tokens")]
@@ -7443,6 +7500,87 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("username")]
         public string? Username { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class CreditDay
+    {
+
+        /// <summary>
+        /// The sum of the entries, in micros of a US dollar. The sum is below 0 for a refund or a dispute, and can be below 0 for an adjustment.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("amount_micros")]
+        public long AmountMicros { get; set; } = default!;
+
+        /// <summary>
+        /// The UTC day, as YYYY-MM-DD.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("day")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTimeOffset Day { get; set; } = default!;
+
+        /// <summary>
+        /// The number of credit entries.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("entries")]
+        public long Entries { get; set; } = default!;
+
+        /// <summary>
+        /// The kind of the credit entries, such as top_up for credit the organization paid for or grant for credit Stream gave.
+        /// <br/>
+        /// <br/>One of `top_up`, `grant`, `trial`, `refund`, `dispute`, `dispute_reversal`, `adjustment`.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("kind")]
+        public string Kind { get; set; } = default!;
+
+        /// <summary>
+        /// The ID of the organization.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("organization_id")]
+        public string OrganizationId { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class CreditDayPage
+    {
+
+        /// <summary>
+        /// If true, another page follows and next_cursor is set.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("has_more")]
+        public bool HasMore { get; set; } = default!;
+
+        /// <summary>
+        /// One item for each UTC day, organization and credit kind, sorted by day, then organization, then kind.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("items")]
+        public System.Collections.Generic.List<CreditDay> Items { get; set; } = new System.Collections.Generic.List<CreditDay>();
+
+        /// <summary>
+        /// The cursor of the next page. Set it as cursor, with the same from and to. It is absent on the last page.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("next_cursor")]
+        public string? NextCursor { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -8400,7 +8538,7 @@ namespace GetStream.Agents.Models
     {
 
         /// <summary>
-        /// The code of the failure, for a program. Each type has a default code: invalid_request, unauthenticated, forbidden, payment_required, not_found, method_not_allowed, not_acceptable, conflict, gone, payload_too_large, unsupported_media_type, rate_limited, internal_error, unavailable and timeout. A failure has the default code of its type when no other code is more specific. A 404 always has the code not_found. The message gives the details of each failure. The router can add more codes. A client must handle a code that is not in this list. The other codes are: validation_failed (400: exception_fields gives each incorrect field), missing_customer, missing_organization, server_side_only, permission_denied (403: the token does not give a permission that the request needs), not_configured (400: this deployment does not have the feature), unsynced_changes (a sync with a check would write over the edits of another person), name_taken (409: use a different name), role_taken (409: another agent config has the role), import_running (409: try again after the current import of the app ends), channel_connection_taken (409: another agent config binds the channel connection), call_unanswered (409: nobody answered the call), call_not_confirmed (503: the phone vendor did not confirm the call: do not place it again at once), call_refused (403: the router refused a call to the number: a retry does not fix this), sandbox_minutes_reached (403: the sandboxed app used its call minutes for the day), no_oauth_client (400: the connector has no OAuth client), scope_subset_outdated (409: the scopes that the app asks its users for do not cover what the request needs: set them again with PUT /v1/agents/connectors/{id}/scopes), invalid_config (400: the agent config cannot start a session), tool_not_configured (400: a function is in no tool group of the agent config), insufficient_credits (402: the organization has no credit), top_up_required (402: the organization has only trial credit), system_limit_reached (402: the organization reached its hard spend limit for the day or the month), spend_limit_reached (402: a spend limit is spent until its reset), user_limit_reached (429: a spend limit on the end user is spent: see Retry-After), spend_check_unavailable (503: the router cannot check the spend now: see Retry-After), budget_moved (400: use a spend limit, not a budget in a policy), limit_above_parent (400: the limit is above a limit of its parent), limit_exists (409: the subject already has a limit at that level and interval), no_limit (409: the subject has no spend limit: make one first), use_team (400: use the team field for a team), invalid_expiry (400: expires_at must be in the future and at most 366 days away), too_many_grants (409: the organization has the maximum of 20 live grants), tier_limit_reached (400: the work is above a tier limit of the organization: context.limit gives the limit), account_suspended (403: the organization is suspended: contact support), telephony_suspended (403: the telephony of the app is suspended: contact support), verification_required (403: verify the organization in the Stream dashboard), wrong_region (403: send the request again to the URL in the Stream-Region-URL header), phone_number_needs_address (400: the phone number needs a verified address: select another number), phone_vendor_failed (503: the phone vendor did not complete the request), phone_number_settling (409: release the new phone number again in a minute), phone_number_held_elsewhere (409: another app has the phone number), phone_taken (409: another user of the app has the phone number), concurrency_limited (429: the app has the maximum number of runs in progress: see Retry-After), shard_unavailable (503: no region can do the work now), model_failed (503: the model failed or gave no answer), prompt_injection (400: the prompt injection screen refused the input: a retry does not fix this), prompt_injection_unchecked (503: the prompt injection screen could not check the input in time), image_unavailable (400: the router could not get the image, or it is not a JPEG, PNG, WebP or GIF), invalid_image (400: the image is not a JPEG, PNG, WebP or GIF), document_too_large (413: a file has too many pages or too much text), document_unreadable (400: the router cannot read the file), invalid_usage_categories (400: the usage categories of the token are not valid), memory_unavailable (503: the memory store deleted nothing: try again later), knowledge_base_in_use (409: agent configs use the knowledge base), carded_session_to_native (400: a session with episode cards cannot change to a speech-to-speech model), provider_takes_no_key (400: the provider does not accept the key of a customer), campaign_locked (409: the state of the campaign does not allow the change), campaign_not_ready (400: the campaign does not have what it needs to call people), consent_required (400: set consent to true), contact_duplicate (409: another contact of the campaign has the same to_number), branch_limit_reached (409: the conversation has 100 edit and regenerate points: continue in a new chat), branch_too_long (409: the branch has more than 100 messages to send again: continue in a new chat), branch_unavailable (410: the copies of the hidden branch were deleted), switch_unfinished (409: a branch switch did not complete: try again). Scheduled tasks also have invalid_schedule, schedule_in_past, schedule_too_far, invalid_timezone, timezone_unknown, invalid_repeat, interval_too_short, too_many_tasks (409) and task_changed (409: read the task again and retry). The price list operations of Stream staff also have invalid_price, price_meters_mismatch, price_tiers_mismatch, sku_in_use and sku_changed (400), confirmation_required (409: set confirm to true), idempotency_key_reused, price_change_in_force and price_change_exists (409), and price_list_not_seeded and price_list_busy (503).
+        /// The code that identifies the failure. A program reads this code to select what to do. Each code has a section on https://getstream.io/agents/docs/api/errors/. A program must also accept a code that has no section on that page.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("code")]
         public string Code { get; set; } = default!;
@@ -8412,10 +8550,9 @@ namespace GetStream.Agents.Models
         public ErrorContext? Context { get; set; } = default!;
 
         /// <summary>
-        /// Deprecated: always empty.
+        /// The URL of the section of the code on https://getstream.io/agents/docs/api/errors/.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("doc_url")]
-        [System.Obsolete]
         public System.Uri DocUrl { get; set; } = default!;
 
         /// <summary>
@@ -8425,7 +8562,7 @@ namespace GetStream.Agents.Models
         public System.Collections.Generic.Dictionary<string, string>? ExceptionFields { get; set; } = default!;
 
         /// <summary>
-        /// The description of the failure, for a person. The text can change. A program must use code.
+        /// The text that tells a person what failed. The text can change, so a program must not read it. A program must read code.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("message")]
         public string Message { get; set; } = default!;
@@ -10808,6 +10945,9 @@ namespace GetStream.Agents.Models
 
     }
 
+    /// <summary>
+    /// One model request of a turn. The error codes cancelled, refused and key_refused do not count against the health of the provider. A failure on a key of the app does not count either. Every other error code counts against the health of the provider.
+    /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class ModelCallTiming
     {
@@ -10819,7 +10959,7 @@ namespace GetStream.Agents.Models
         public double? DurationMs { get; set; } = default!;
 
         /// <summary>
-        /// The reason that the request did not complete. It is absent if success is true. With cancelled, the router stopped the request before its end, for example after a barge-in. With timeout, the request did not complete in its time limit. With key_refused, the vendor refused the key of the app (BYOK), and the router then used its own instance of the model. With refused, the prompt injection screen refused the response. The codes cancelled, refused and key_refused do not count against the health of the provider. A failure on a key of the app does not count either. Every other code counts against the health of the provider.
+        /// The reason that the request did not complete. It is absent if success is true. With cancelled, the router stopped the request before its end, for example after a barge-in. With timeout, the request did not complete within its time limit. With key_refused, the vendor refused the key of the app (BYOK). The router then used its own instance of the model. With refused, the prompt injection screen refused the response.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("error_code")]
         public string? ErrorCode { get; set; } = default!;
@@ -10917,7 +11057,7 @@ namespace GetStream.Agents.Models
         /// <summary>
         /// The reasoning effort of the model before it answers. A model that does not reason ignores it.
         /// <br/>
-        /// <br/>One of `none`, `minimal`, `low`, `medium`, `high`.
+        /// <br/>One of `none`, `minimal`, `low`, `medium`, `high`, `max`.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("thinking")]
         public string? Thinking { get; set; } = default!;
@@ -12194,7 +12334,7 @@ namespace GetStream.Agents.Models
         public System.DateTimeOffset? EffectiveAt { get; set; } = default!;
 
         /// <summary>
-        /// The entries. Each entry replaces the full entry of its item under its when: its cost, its price and all tiers of both. The list must not be empty.
+        /// The entries. Each entry replaces the current entry that has the same item and the same when. The new entry replaces the cost, the price and all tiers of both. The list must not be empty.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("entries")]
         public System.Collections.Generic.List<PriceEntryInput>? Entries { get; set; } = default!;
@@ -14608,6 +14748,12 @@ namespace GetStream.Agents.Models
         [System.Text.Json.Serialization.JsonPropertyName("llm")]
         public string? Llm { get; set; } = default!;
 
+        /// <summary>
+        /// The maximum duration of a voice call on this session in seconds, or 0 for unlimited. It is absent on a text-only session when neither the session nor its agent config set one.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_duration_seconds")]
+        public long? MaxDurationSeconds { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("modality")]
         public string Modality { get; set; } = default!;
 
@@ -15086,7 +15232,7 @@ namespace GetStream.Agents.Models
         public double? Temperature { get; set; } = default!;
 
         /// <summary>
-        /// One of `none`, `minimal`, `low`, `medium`, `high`.
+        /// One of `none`, `minimal`, `low`, `medium`, `high`, `max`.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("thinking")]
         public string? Thinking { get; set; } = default!;
@@ -16253,6 +16399,12 @@ namespace GetStream.Agents.Models
         [System.Text.Json.Serialization.JsonPropertyName("call")]
         public SessionCall? Call { get; set; } = default!;
 
+        /// <summary>
+        /// The maximum duration of this voice call in seconds before the router ends it automatically. Only a server-side caller can set it. By default, the call keeps the limit of the session or agent config (1800 seconds). The value 0 means unlimited.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_duration_seconds")]
+        public int? MaxDurationSeconds { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -16920,6 +17072,12 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("left_out_connectors")]
         public System.Collections.Generic.List<LeftOutConnector>? LeftOutConnectors { get; set; } = default!;
+
+        /// <summary>
+        /// Safety limits on concurrent sessions, voice session duration, and voice idle timeout. It replaces all stored limits. With an empty object, the router resets every limit to its default. If you do not set it, the stored limits do not change.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("limits")]
+        public AgentLimits? Limits { get; set; } = default!;
 
         /// <summary>
         /// The model that answers in the conversation, as a provider/model or a shortcut.
@@ -18270,12 +18428,6 @@ namespace GetStream.Agents.Models
     public partial class TtsOptions
     {
 
-        /// <summary>
-        /// A chunk schedule for a live voice, as character counts. If you set it, the router selects only a model that supports a chunk schedule.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("chunk_schedule")]
-        public System.Collections.Generic.List<int>? ChunkSchedule { get; set; } = default!;
-
         [System.Text.Json.Serialization.JsonPropertyName("data_policy")]
         public DataPolicy? DataPolicy { get; set; } = default!;
 
@@ -18636,6 +18788,12 @@ namespace GetStream.Agents.Models
         [System.Text.Json.Serialization.JsonPropertyName("llm")]
         public string? Llm { get; set; } = default!;
 
+        /// <summary>
+        /// Maximum duration of a voice call on this session in seconds, measured from when voice started. 0 means unlimited and cancels any active duration timer. Server-side only: a device sending it is refused with a 403.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_duration_seconds")]
+        public int? MaxDurationSeconds { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("max_output_tokens")]
         public int? MaxOutputTokens { get; set; } = default!;
 
@@ -18658,7 +18816,7 @@ namespace GetStream.Agents.Models
         public double? Temperature { get; set; } = default!;
 
         /// <summary>
-        /// One of `none`, `minimal`, `low`, `medium`, `high`.
+        /// One of `none`, `minimal`, `low`, `medium`, `high`, `max`.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("thinking")]
         public string? Thinking { get; set; } = default!;
@@ -18779,6 +18937,157 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("tier")]
         public string? Tier { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class UsageDay
+    {
+
+        /// <summary>
+        /// The ID of the app.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("app_id")]
+        public string AppId { get; set; } = default!;
+
+        /// <summary>
+        /// The audio processed or produced, in milliseconds.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("audio_ms")]
+        public long AudioMs { get; set; } = default!;
+
+        /// <summary>
+        /// If true, the work ran on the organization's own provider key.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("byok")]
+        public bool Byok { get; set; } = default!;
+
+        /// <summary>
+        /// The input tokens written to the provider's cache.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cache_write_input_tokens")]
+        public long CacheWriteInputTokens { get; set; } = default!;
+
+        /// <summary>
+        /// The input tokens read from the provider's cache.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cached_input_tokens")]
+        public long CachedInputTokens { get; set; } = default!;
+
+        /// <summary>
+        /// The characters processed, such as text sent to a voice model.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("characters")]
+        public long Characters { get; set; } = default!;
+
+        /// <summary>
+        /// What the organization was charged for the billable work, in micros of a US dollar.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("charged_micros")]
+        public long ChargedMicros { get; set; } = default!;
+
+        /// <summary>
+        /// The UTC day, as YYYY-MM-DD.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("day")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTimeOffset Day { get; set; } = default!;
+
+        /// <summary>
+        /// The input tokens, without cached input tokens and tokens written to the cache.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("input_tokens")]
+        public long InputTokens { get; set; } = default!;
+
+        /// <summary>
+        /// The kind of work, such as llm, stt, tts, sts or phone.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("meter")]
+        public string Meter { get; set; } = default!;
+
+        /// <summary>
+        /// The model that did the work. It is empty for work that has no model.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("model")]
+        public string Model { get; set; } = default!;
+
+        /// <summary>
+        /// The ID of the organization.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("organization_id")]
+        public string OrganizationId { get; set; } = default!;
+
+        /// <summary>
+        /// The tier recorded on the events, such as verified or not-verified, or default when none was known. A day with events of more than one tier has one item for each tier.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("organization_tier")]
+        public string OrganizationTier { get; set; } = default!;
+
+        /// <summary>
+        /// The output tokens.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("output_tokens")]
+        public long OutputTokens { get; set; } = default!;
+
+        /// <summary>
+        /// The provider that did the work. It is empty for work that has no provider.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("provider")]
+        public string Provider { get; set; } = default!;
+
+        /// <summary>
+        /// The number of usage events.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("requests")]
+        public long Requests { get; set; } = default!;
+
+        /// <summary>
+        /// What the provider charged for all the work, billable or not, in micros of a US dollar.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("vendor_cost_micros")]
+        public long VendorCostMicros { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class UsageDayPage
+    {
+
+        /// <summary>
+        /// If true, another page follows and next_cursor is set.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("has_more")]
+        public bool HasMore { get; set; } = default!;
+
+        /// <summary>
+        /// One item for each day, organization, app, meter, provider, model, byok and organization tier, sorted by day, then organization, then app, then meter, then provider, then model, then byok, then organization tier.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("items")]
+        public System.Collections.Generic.List<UsageDay> Items { get; set; } = new System.Collections.Generic.List<UsageDay>();
+
+        /// <summary>
+        /// The cursor of the next page. Set it as cursor, with the same from, to and organization_tier. It is absent on the last page.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("next_cursor")]
+        public string? NextCursor { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
