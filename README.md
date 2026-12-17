@@ -121,7 +121,7 @@ APIs. If no tool group contains the tool, `ChatAsync` fails with a `RouterExcept
 `tool_not_configured`. See
 [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=dotnet-csharp).
 
-### 5. Talk to the agent by voice
+### 5. Call the agent
 
 `JoinAsync` starts a voice session, and the agent joins a Stream call. Open the link from
 `MonitorUrl` in a browser to talk to the agent:
