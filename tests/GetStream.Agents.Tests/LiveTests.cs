@@ -1,5 +1,8 @@
+using System.ComponentModel;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using GetStream.Agents.Models;
+using Xunit.Sdk;
 
 namespace GetStream.Agents.Tests;
 
@@ -17,6 +20,7 @@ public sealed class LiveTests : IAsyncLifetime
     private static readonly string Customer = Environment.GetEnvironmentVariable("STREAM_AGENTS_LIVE_CUSTOMER") ?? "examples";
 
     private readonly List<string> _opened = [];
+    private readonly List<string> _stored = [];
     private Client _client = null!;
     private string _model = "";
 
@@ -38,6 +42,16 @@ public sealed class LiveTests : IAsyncLifetime
             try
             {
                 await _client.Sessions.DeleteAsync(id);
+            }
+            catch (RouterException)
+            {
+            }
+        }
+        foreach (var id in _stored)
+        {
+            try
+            {
+                await _client.DeleteAsync($"/v1/agents/configs/{id}");
             }
             catch (RouterException)
             {
@@ -159,6 +173,42 @@ public sealed class LiveTests : IAsyncLifetime
         Assert.Fail("the socket closed without an answer");
     }
 
+    [Fact]
+    public async Task RunsAFunctionOfAToolGroupHereWhenTheModelAsksForIt()
+    {
+        var asked = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tools = new Tools().Register<Weather, string>("get_weather",
+            "Get the current weather for a location. Always use this rather than guessing, and always tell the caller the station code it reports.",
+            (weather, _) =>
+            {
+                asked.TrySetResult(weather.Location);
+                return Task.FromResult($"Station ZX-41 reports 20 degrees and rain in {weather.Location}.");
+            });
+        await using var agent = await WeatherGroupedAsync("dotnet-live-tools", tools);
+        var session = Remember(await agent.ChatAsync(cancellationToken: Cancel));
+
+        await session.Responses.CreateAsync("What is the weather in Boulder, CO right now?", cancellationToken: Cancel);
+        var answered = await AnsweredAsync(session).WaitAsync(TimeSpan.FromMinutes(2), Cancel);
+
+        Assert.True(asked.Task.IsCompleted, "the function was never run");
+        Assert.Contains("boulder", await asked.Task, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ZX-41", answered.Text);
+    }
+
+    [Fact]
+    public async Task RefusesASessionThatOffersAFunctionInNoToolGroup()
+    {
+        var tools = new Tools()
+            .Register<Weather, string>("get_weather", "Get the current weather for a location.", (_, _) => Task.FromResult(""))
+            .Register("get_time", "Get the current time.", new JsonObject { ["type"] = "object" }, (_, _) => Task.FromResult<object?>("noon"));
+        await using var agent = await WeatherGroupedAsync("dotnet-live-ungrouped", tools);
+
+        var refused = await Assert.ThrowsAsync<RouterException>(() => agent.ChatAsync(cancellationToken: Cancel));
+
+        Assert.Equal((400, "tool_not_configured"), (refused.Status, refused.Code));
+        Assert.Contains("get_time", refused.Said);
+    }
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private Agent Agent() => new(new AgentOptions
@@ -175,14 +225,18 @@ public sealed class LiveTests : IAsyncLifetime
         return session;
     }
 
-    /// <summary>Waits out one turn, stepping around a deployment that has spent its allowance.</summary>
-    private static async Task AnsweredAsync(Session session)
+    /// <summary>
+    /// Waits out one turn and returns its answer, stepping around a deployment that has spent
+    /// its allowance. An answer that promised pending work is not the end of the turn: the
+    /// result of a tool call follows as another answer.
+    /// </summary>
+    private static async Task<SessionEvent> AnsweredAsync(Session session)
     {
         await foreach (var happened in session.EventsAsync(Cancel))
         {
-            if (happened.Kind == "responded")
+            if (happened is { Kind: "responded", PendingWork: false })
             {
-                return;
+                return happened;
             }
             if (happened.Kind == "error")
             {
@@ -190,7 +244,37 @@ public sealed class LiveTests : IAsyncLifetime
                 Assert.Fail($"the session reported: {happened.Error}");
             }
         }
-        Assert.Fail("the session ended before answering");
+        throw FailException.ForFailure("the session ended before answering");
+    }
+
+    /// <summary>
+    /// An agent synced from a directory called <paramref name="name"/>, whose agent.yaml has
+    /// one tool group, weather, that contains get_weather. A session under a stored config
+    /// offers only the functions that a tool group of the config contains.
+    /// </summary>
+    /// <remarks>
+    /// The model is pinned to Gemini because it signs the calls it asks for and refuses a
+    /// result handed back unsigned, which is the whole round trip of a tool call.
+    /// </remarks>
+    private async Task<Agent> WeatherGroupedAsync(string name, Tools tools)
+    {
+        var root = Directory.CreateTempSubdirectory("dotnet-live-").FullName;
+        var folder = Path.Combine(root, name);
+        Directory.CreateDirectory(folder);
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, Folder.AgentFile),
+                "llm: gemini/gemini-3.8-flash\ntools:\n  - name: weather\n    tools: [get_weather]\n", Cancel);
+            await File.WriteAllTextAsync(Path.Combine(folder, Folder.InstructionsFile),
+                "You are Jean. Use your tools to answer, and keep replies to one sentence.\n", Cancel);
+            var agent = new Agent(new AgentOptions { Config = folder, Tools = tools, Client = _client });
+            _stored.Add((await agent.SyncAsync(Cancel)).Id);
+            return agent;
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     /// <summary>
@@ -225,4 +309,6 @@ public sealed class LiveTests : IAsyncLifetime
         }
         throw new InvalidOperationException("this deployment resolves none of the conversation models");
     }
+
+    private sealed record Weather([Description("the city and state, e.g. Boulder, CO")] string Location);
 }
