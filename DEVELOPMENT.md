@@ -6,5 +6,6 @@ commands, the generated models, the tests and the release steps.
 
 ## Live tests
 
-`LiveTests` use the customer id `examples` on the router. Set `STREAM_AGENTS_LIVE_CUSTOMER` to use
-a different customer id. The tests hold real conversations, so they spend tokens.
+`LiveTests` skip unless `STREAM_AGENTS_LIVE_URL` names a router. They use the customer id
+`examples` on that router; set `STREAM_AGENTS_LIVE_CUSTOMER` to use a different one. The tests
+hold real conversations, so they spend tokens.
