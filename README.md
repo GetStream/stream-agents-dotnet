@@ -129,7 +129,10 @@ APIs. If no tool group contains the tool, `ChatAsync` fails with a `RouterExcept
 ```csharp
 await using var voice = await agent.JoinAsync();
 Console.WriteLine(agent.MonitorUrl(voice));
+await voice.WaitAsync();
 ```
+
+`WaitAsync` returns when the conversation ends.
 
 ### 6. Create a user token
 
