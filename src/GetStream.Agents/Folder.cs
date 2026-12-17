@@ -1299,7 +1299,7 @@ public sealed class Folder
                     .First(pair => pair.Key is YamlScalarNode { Value: "tools" }).Value;
                 if (tools is YamlMappingNode)
                 {
-                    throw new YamlException("tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group and connector");
+                    throw new YamlException("tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group");
                 }
                 if (tools is not YamlSequenceNode groups)
                 {
