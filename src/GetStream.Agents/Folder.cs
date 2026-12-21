@@ -676,7 +676,7 @@ public sealed class Folder
             Harness = read.Harness ?? "",
             Subagent = read.Subagent ?? "",
             Search = read.Search ?? "",
-            Greeting = read.Greeting is { } greeting ? new GreetingDeclaration(greeting.Text ?? "", greeting.Mode ?? "") : null,
+            Greeting = read.Greeting is { Named: true } greeting ? new GreetingDeclaration(greeting.Text, greeting.Mode) : null,
             Sandbox = read.Sandbox ?? "",
             SandboxOptions = read.SandboxOptions is { } options ? SandboxOf(options, path) : null,
             Connectors = connectors,
@@ -1474,10 +1474,60 @@ public sealed class Folder
         [YamlMember(Alias = "max_frames")] public int? MaxFrames { get; set; }
     }
 
-    private sealed class WrittenGreeting
+    /// <summary>
+    /// Reads the <c>greeting:</c> value by hand. The value is the text alone, such as
+    /// <c>greeting: Hello</c>, or a mapping of text and mode. If a greeting has no mode, the mode
+    /// is variation, as in the Go SDK. A plain null means that agent.yaml sets no greeting.
+    /// </summary>
+    private sealed class WrittenGreeting : IYamlConvertible
     {
-        [YamlMember(Alias = "text")] public string? Text { get; set; }
-        [YamlMember(Alias = "mode")] public string? Mode { get; set; }
+        public bool Named { get; private set; }
+        public string Text { get; private set; } = "";
+        public string Mode { get; private set; } = "variation";
+
+        void IYamlConvertible.Read(IParser parser, Type expectedType, ObjectDeserializer nestedObjectDeserializer)
+        {
+            if (parser.TryConsume<Scalar>(out var text))
+            {
+                if (!(text.Style == ScalarStyle.Plain && IsNull(text.Value)))
+                {
+                    (Named, Text) = (true, text.Value);
+                }
+                return;
+            }
+            if (!parser.TryConsume<MappingStart>(out _))
+            {
+                throw new YamlException("greeting must be a string, or a mapping with the keys \"text\" and \"mode\"");
+            }
+            Named = true;
+            while (!parser.TryConsume<MappingEnd>(out _))
+            {
+                var key = parser.Consume<Scalar>().Value;
+                if (key is not ("text" or "mode"))
+                {
+                    throw new YamlException($"\"{key}\" is not a greeting setting; text and mode are");
+                }
+                if (!parser.TryConsume<Scalar>(out var value))
+                {
+                    throw new YamlException($"greeting.{key} must be a string");
+                }
+                if (value.Style == ScalarStyle.Plain && IsNull(value.Value))
+                {
+                    continue;
+                }
+                if (key == "text")
+                {
+                    Text = value.Value;
+                }
+                else if (value.Value != "")
+                {
+                    Mode = value.Value;
+                }
+            }
+        }
+
+        void IYamlConvertible.Write(IEmitter emitter, ObjectSerializer nestedObjectSerializer) =>
+            throw new NotSupportedException();
     }
 
     private sealed class WrittenDispatch

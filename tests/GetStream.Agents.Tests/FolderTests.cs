@@ -770,10 +770,70 @@ public sealed class FolderTests : IDisposable
     [InlineData("agent_plugins: [sentry]\n")]
     [InlineData("user_plugins: [linear]\n")]
     [InlineData("progressive_tools: true\n")]
-    [InlineData("greeting: Hello.\n")]
     public void TheOldConfigKeysAreRefused(string declaration)
     {
         Write("agent.yaml", "name: jean\n" + declaration);
+
+        Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+    }
+
+    [Theory]
+    [InlineData("greeting: Hello.\n", "Hello.")]
+    [InlineData("greeting: |\n  Hello.\n", "Hello.\n")]
+    public void AGreetingAsTextHasModeVariation(string declaration, string text)
+    {
+        Write("agent.yaml", "name: jean\n" + declaration);
+
+        Assert.Equal(new GreetingDeclaration(text, "variation"), Folder.Load(_root).Declaration.Greeting);
+    }
+
+    [Fact]
+    public void AnEmptyGreetingHasEmptyText()
+    {
+        Write("agent.yaml", "name: jean\ngreeting: \"\"\n");
+
+        Assert.Equal(new GreetingDeclaration("", "variation"), Folder.Load(_root).Declaration.Greeting);
+    }
+
+    [Theory]
+    [InlineData("greeting:\n  text: Hello.\n")]
+    [InlineData("greeting:\n  text: Hello.\n  mode: \"\"\n")]
+    public void AGreetingWithoutModeHasModeVariation(string declaration)
+    {
+        Write("agent.yaml", "name: jean\n" + declaration);
+
+        Assert.Equal(new GreetingDeclaration("Hello.", "variation"), Folder.Load(_root).Declaration.Greeting);
+    }
+
+    [Fact]
+    public void AGreetingWithModeExactHasModeExact()
+    {
+        Write("agent.yaml", "name: jean\ngreeting:\n  text: Hello.\n  mode: exact\n");
+
+        Assert.Equal(new GreetingDeclaration("Hello.", "exact"), Folder.Load(_root).Declaration.Greeting);
+    }
+
+    [Fact]
+    public void AGreetingWithNoValueIsNull()
+    {
+        Write("agent.yaml", "name: jean\ngreeting:\n");
+
+        Assert.Null(Folder.Load(_root).Declaration.Greeting);
+    }
+
+    [Fact]
+    public void AGreetingThatIsNotTextOrAMappingIsRefused()
+    {
+        Write("agent.yaml", "name: jean\ngreeting: [Hello.]\n");
+
+        var refusal = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+        Assert.Contains("greeting must be a string, or a mapping with the keys \"text\" and \"mode\"", refusal.Message);
+    }
+
+    [Fact]
+    public void AnUnknownGreetingKeyIsRefused()
+    {
+        Write("agent.yaml", "name: jean\ngreeting:\n  text: Hello.\n  tone: warm\n");
 
         Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
     }
