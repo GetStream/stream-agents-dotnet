@@ -583,7 +583,7 @@ public sealed class AgentTests : IDisposable
 
         await using var router = await TestRouter.StartAsync();
         router.On("POST", "/v1/agents/sync", 200, new { unchanged = false, config = Fixtures.Config("jean", "cfg-1") });
-        router.On("GET", "/v1/agents/configs", 200, new[] { Fixtures.Config("jean", "cfg-1") });
+        router.On("GET", "/v1/agents/configs", _ => new Reply(200, new[] { Fixtures.Config("jean", "cfg-1", Folder.Load(root).ReadStamp()) }));
         using var client = Fixtures.Client(router);
         var cancel = TestContext.Current.CancellationToken;
         var costs = new Dictionary<string, string> { ["tenant"] = "acme" };
@@ -613,6 +613,31 @@ public sealed class AgentTests : IDisposable
         Assert.Equal(3, simulation["variations"]!.GetValue<long>());
         Assert.Equal(synced.Text("hash"), Folder.Load(root).ReadStamp());
         Assert.Equal("jean", router.Only("GET", "/v1/agents/configs").Query["name"]);
+    }
+
+    [Fact]
+    public async Task AStampedDirectoryIsSyncedAgainWhenAnotherSyncWroteTheStoredConfig()
+    {
+        var root = Path.Combine(_workspace, "agents", "jean");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "agent.yaml"), "name: jean\n");
+
+        await using var router = await TestRouter.StartAsync();
+        router.On("POST", "/v1/agents/sync", 200, new { unchanged = false, config = Fixtures.Config("jean", "cfg-1") });
+        router.On("GET", "/v1/agents/configs", 200, new[] { Fixtures.Config("jean", "cfg-1", "written-by-another-directory") });
+        using var client = Fixtures.Client(router);
+        var cancel = TestContext.Current.CancellationToken;
+
+        await using (var first = new Agent(new AgentOptions { Config = root, Client = client }))
+        {
+            await first.SyncAsync(cancel);
+        }
+        await using (var second = new Agent(new AgentOptions { Config = root, Client = client }))
+        {
+            await second.SyncAsync(cancel);
+        }
+
+        Assert.Equal(2, router.Requests.Count(seen => (seen.Method, seen.Path) == ("POST", "/v1/agents/sync")));
     }
 
     [Fact]

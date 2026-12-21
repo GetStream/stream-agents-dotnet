@@ -477,7 +477,8 @@ public sealed class Agent : IAsyncDisposable
     /// <remarks>
     /// What the code set wins over what the directory says, and is part of the fingerprint,
     /// so changing either syncs again. A directory unchanged since its last sync, according
-    /// to <c>.agent_sync</c>, is only read back. The sessions the agent opens afterwards run
+    /// to <c>.agent_sync</c>, is only read back, unless a different sync wrote the stored config
+    /// after it, as its <c>sync_hash</c> shows. The sessions the agent opens afterwards run
     /// under the stored config, which is where the harness is.
     /// </remarks>
     public async Task<AgentConfig> SyncAsync(CancellationToken cancellationToken = default)
@@ -493,7 +494,8 @@ public sealed class Agent : IAsyncDisposable
             hash = Folder.Fingerprint(hash, harness + subagent + sandbox, Folder.GoMap(_options.CostTracking), [], [], [], null);
         }
 
-        if (Folder is not null && Folder.ReadStamp() == hash && await StoredAsync(cancellationToken).ConfigureAwait(false) is { } stored)
+        if (Folder is not null && Folder.ReadStamp() == hash
+            && await StoredAsync(cancellationToken).ConfigureAwait(false) is { } stored && stored.SyncHash == hash)
         {
             _configId = stored.Id;
             return stored;
