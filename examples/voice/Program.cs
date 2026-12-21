@@ -1,20 +1,20 @@
 // A voice agent on a Stream call.
 //
-// The whole pipeline runs in the acceleration backend: it joins the call, transcribes,
-// answers and speaks. What runs here is the get_weather function and the deciding of what
-// the agent is.
+// The whole pipeline runs in the acceleration backend. The pipeline joins the call,
+// transcribes speech, answers and speaks. Only the get_weather function and the definition
+// of the agent run here.
 //
 //   STREAM_ACCELERATION_URL=http://localhost:8080 \
 //   STREAM_ACCELERATION_CUSTOMER_ID=acme \
 //   STREAM_API_KEY=... STREAM_API_SECRET=... \
 //   dotnet run --project examples/voice
 //
-// It joins a Stream call and prints a link a person can open to talk to the agent from a
-// browser, which needs no telephony.
+// The program joins a Stream call and prints a link. A person can open the link in a
+// browser to talk to the agent. This needs no telephony.
 //
-// It prints what the caller and the agent say to stdout, so you can follow the call from a
-// terminal. That is the caller's speech in plain text: take those lines out of anything
-// whose output is kept.
+// The program prints the words of the caller and of the agent to stdout. You can follow
+// the call from a terminal. These lines contain the caller's speech as plain text. Remove
+// them from any output that you store.
 
 using System.ComponentModel;
 using GetStream.Agents;
@@ -37,11 +37,11 @@ await using var agent = new Agent(new AgentOptions
         Llm = "gemini/gemini-3.8-flash",
         Greeting = "Hey, I'm Jean. What can I do for you?",
     },
-    // Flash-Lite keeps the conversation quick but is not the model to work an
-    // arithmetic or multi-step question out on. A subagent is what turns the
-    // built-in think, recall and explain skills on: Jean hands the hard ones to Sol
-    // and keeps talking while it reasons. The harness is part of the stored config,
-    // which SyncAsync writes and the session starts from.
+    // Flash-Lite makes the conversation fast. It is not suitable for arithmetic or
+    // multi-step questions. A subagent turns on the built-in think, recall and explain
+    // skills. Jean sends hard questions to Sol and continues to talk while Sol reasons.
+    // The harness is part of the stored config. SyncAsync writes the stored config, and
+    // the session starts with it.
     Harness = new Harness
     {
         Subagents = new Dictionary<string, string> { ["default"] = "openai/gpt-5.6-sol" },
@@ -51,7 +51,7 @@ await agent.SyncAsync(stop.Token);
 agent.Tools.Register<GetWeather, string>("get_weather", "Get the current weather for a location",
     (weather, _) => Task.FromResult($"It is 20 degrees and sunny in {weather.Location}."));
 
-Console.WriteLine("joining a Stream call");
+Console.WriteLine("The agent joins a Stream call.");
 await using var session = await agent.JoinAsync(cancellationToken: stop.Token);
 
 Console.WriteLine();
@@ -69,7 +69,7 @@ try
                 Console.WriteLine($"{(participant.Name != "" ? participant.Name : participant.UserId)} is on the call");
                 break;
             case { Kind: "heard" }:
-                // The caller's own words, on stdout.
+                // This prints the words of the caller to stdout.
                 Console.WriteLine($"caller: {happened.Text}");
                 break;
             case { Kind: "responded", Text: not "" }:
@@ -89,5 +89,5 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested)
 }
 Console.WriteLine("the call ended");
 
-// GetWeather is the one tool Jean has. Its property is what the model fills in.
+// GetWeather is Jean's only tool. The model sets the value of its property.
 record GetWeather([Description("the city and state, e.g. Boulder, CO")] string Location);

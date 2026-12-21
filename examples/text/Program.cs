@@ -1,9 +1,8 @@
 // A text-only conversation.
 //
 // Nothing is transcribed and nothing is spoken, so no call is joined and no Stream
-// credentials are needed. Everything between hearing a question and answering it is
-// unchanged: the same instructions, the same skills and the same functions a call
-// would have had.
+// credentials are needed. Everything that happens between the question and the answer
+// is the same as on a call. The agent uses the same instructions, skills and functions.
 //
 //   STREAM_ACCELERATION_URL=http://localhost:8080 \
 //   STREAM_ACCELERATION_CUSTOMER_ID=acme \
@@ -42,5 +41,5 @@ while (Console.ReadLine() is { } line)
     Console.WriteLine();
 }
 
-// GetWeather is the one tool Jean has. Its property is what the model fills in.
+// GetWeather is Jean's only tool. The model sets the value of its property.
 record GetWeather([Description("the city and state, e.g. Boulder, CO")] string Location);

@@ -477,9 +477,10 @@ public sealed class Agent : IAsyncDisposable
     /// <remarks>
     /// What the code set wins over what the directory says, and is part of the fingerprint,
     /// so changing either syncs again. A directory unchanged since its last sync, according
-    /// to <c>.agent_sync</c>, is only read back, unless a different sync wrote the stored config
-    /// after it, as its <c>sync_hash</c> shows. The sessions the agent opens afterwards run
-    /// under the stored config, which is where the harness is.
+    /// to <c>.agent_sync</c>, is only read back. If the <c>sync_hash</c> of the stored config
+    /// shows that a different sync wrote it after that, the directory is synced again. The
+    /// sessions the agent opens afterwards run under the stored config, which is where the
+    /// harness is.
     /// </remarks>
     public async Task<AgentConfig> SyncAsync(CancellationToken cancellationToken = default)
     {
