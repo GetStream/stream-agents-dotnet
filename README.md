@@ -147,10 +147,10 @@ Console.WriteLine(token);
 
 ## More Examples
 
-- [text](https://github.com/GetStream/stream-agents-dotnet/tree/main/examples/text): a text-only
-  conversation.
+- [text](https://github.com/GetStream/stream-agents-dotnet/tree/main/examples/text): a text
+  agent that replies to your questions in the terminal.
 - [voice](https://github.com/GetStream/stream-agents-dotnet/tree/main/examples/voice): a voice
-  agent on a Stream call.
+  agent that talks with you on a Stream call in your browser.
 
 ## What else is in the box
 

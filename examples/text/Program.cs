@@ -1,31 +1,52 @@
-// A text-only conversation.
+// A text agent that replies to your questions in the terminal.
 //
-// Nothing is transcribed and nothing is spoken, so no call is joined and no Stream
-// credentials are needed. Everything that happens between the question and the answer
-// is the same as on a call. The agent uses the same instructions, skills and functions.
+// Type a question. Then press Enter. Jean replies in text, and uses get_weather when you
+// ask about the weather. Press Ctrl-D to quit.
+//
+// Jean does not join a call, so the program needs no Stream API key when it uses a local
+// router.
 //
 //   STREAM_ACCELERATION_URL=http://localhost:8080 \
 //   STREAM_ACCELERATION_CUSTOMER_ID=acme \
 //   dotnet run --project examples/text
+//
+// When the program runs SyncAsync, the SDK reads the agent from examples/text/agents/jean.
+// Text.csproj sets examples/text as the working directory of dotnet run, so you can run the
+// command from any directory.
 
 using System.ComponentModel;
 using GetStream.Agents;
 
 await using var agent = new Agent(new AgentOptions
 {
+    // Config is the name of the agent. The SDK reads the agent from the directory
+    // agents/jean. Use Pipeline to select the LLM for each conversation of this agent.
     Config = "jean",
     Instructions = "You are Jean, a friendly assistant. Keep answers to a sentence or two.",
     Pipeline = new Pipeline { Llm = "llm-fast" },
+    // Stream adds the label customer_id=123 to the cost of each request. Jean recalls only
+    // the memories of the user 123.
     CostTracking = new Dictionary<string, string> { ["customer_id"] = "123" },
     MemoryFilter = new Dictionary<string, string> { ["user_id"] = "123" },
 });
-await agent.SyncAsync();
-agent.Tools.Register<GetWeather, string>("get_weather", "Get the current weather for a location",
-    (weather, _) => Task.FromResult($"It is 20 degrees and sunny in {weather.Location}."));
 
+// Upload agents/jean to Stream. Jean then uses the tool group from agents/jean in this
+// conversation. If the files did not change after the last sync, the SDK does not upload
+// them again. This applies only when no other sync changed the agent on Stream.
+await agent.SyncAsync();
+
+// Register get_weather so that the LLM can use it. The tool runs in this process. Stream
+// accepts only a tool that is in a tool group. In agent.yaml, the tool group weather
+// contains get_weather.
+agent.Tools.Register<GetWeatherArguments, string>("get_weather", "Get the current weather for a location",
+    (arguments, _) => Task.FromResult($"It is 20 degrees and sunny in {arguments.Location}."));
+
+// Start a text conversation. Jean does not join a call. At the end of the program,
+// await using closes the conversation.
 await using var session = await agent.ChatAsync();
 
-Console.WriteLine("Ask Jean something. Ctrl-D to leave.");
+// Read one question from each line until you press Ctrl-D. Skip the empty lines.
+Console.WriteLine("Ask Jean something. Press Ctrl-D to quit.");
 while (Console.ReadLine() is { } line)
 {
     var question = line.Trim();
@@ -33,13 +54,14 @@ while (Console.ReadLine() is { } line)
     {
         continue;
     }
+    // Send the question to Jean. Then print each part of the response when it arrives.
     var response = await session.Responses.CreateAsync(question);
-    await foreach (var text in response.TextStreamAsync())
+    await foreach (var part in response.TextStreamAsync())
     {
-        Console.Write(text);
+        Console.Write(part);
     }
     Console.WriteLine();
 }
 
-// GetWeather is Jean's only tool. The model sets the value of its property.
-record GetWeather([Description("the city and state, e.g. Boulder, CO")] string Location);
+// The LLM sets the value of Location when it uses get_weather.
+record GetWeatherArguments([Description("The city and state, for example Boulder, CO.")] string Location);
