@@ -4,6 +4,9 @@ artifacts/
 TestResults/
 *.user
 
+# Written into an agent directory by SyncAsync
+.agent_sync
+
 # Credentials for the live tests
 .env
 .env.*

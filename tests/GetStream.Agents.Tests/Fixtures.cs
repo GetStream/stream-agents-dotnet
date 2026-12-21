@@ -24,13 +24,14 @@ internal static class Fixtures
         conversation_id = persisted ? "agent:support-1" : null,
     };
 
-    public static object Config(string name = "jean", string id = "cfg-1") => new
+    public static object Config(string name = "jean", string id = "cfg-1", string? syncHash = null) => new
     {
         id,
         name,
         mode = "voice",
         created_at = "2026-09-24T10:00:00Z",
         updated_at = "2026-09-24T10:00:00Z",
+        sync_hash = syncHash,
     };
 
     public static object StreamCall(string id) => new

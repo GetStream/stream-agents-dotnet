@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/examples/">
+    <Project Path="examples/text/Text.csproj" />
+    <Project Path="examples/voice/Voice.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/GetStream.Agents/GetStream.Agents.csproj" />
   </Folder>

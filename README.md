@@ -145,6 +145,13 @@ var token = api.CreateUserToken("user-42");
 Console.WriteLine(token);
 ```
 
+## More Examples
+
+- [text](https://github.com/GetStream/stream-agents-dotnet/tree/main/examples/text): a text
+  agent that replies to your questions in the terminal.
+- [voice](https://github.com/GetStream/stream-agents-dotnet/tree/main/examples/voice): a voice
+  agent that talks with you on a Stream call in your browser.
+
 ## What else is in the box
 
 - **Agents as code.** Keep the agent's config, instructions, skills, knowledge and simulations in
