@@ -1475,9 +1475,9 @@ public sealed class Folder
     }
 
     /// <summary>
-    /// The <c>greeting:</c> value, read by hand because it is either the text alone, such as
-    /// <c>greeting: Hello</c>, or a mapping of text and mode. A greeting that names no mode is
-    /// a variation, as in the Go SDK. A plain null is absent.
+    /// Reads the <c>greeting:</c> value by hand. The value is the text alone, such as
+    /// <c>greeting: Hello</c>, or a mapping of text and mode. If a greeting has no mode, the mode
+    /// is variation, as in the Go SDK. A plain null means that agent.yaml sets no greeting.
     /// </summary>
     private sealed class WrittenGreeting : IYamlConvertible
     {
