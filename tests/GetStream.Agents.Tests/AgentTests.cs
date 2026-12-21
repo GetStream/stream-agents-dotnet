@@ -616,6 +616,24 @@ public sealed class AgentTests : IDisposable
     }
 
     [Fact]
+    public async Task SyncSendsAGreetingAsTextWithModeVariation()
+    {
+        var root = Path.Combine(_workspace, "agents", "jean");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "agent.yaml"), "name: jean\ngreeting: Hello.\n");
+
+        await using var router = await TestRouter.StartAsync();
+        router.On("POST", "/v1/agents/sync", 200, new { unchanged = false, config = Fixtures.Config("jean", "cfg-1") });
+        using var client = Fixtures.Client(router);
+        await using var agent = new Agent(new AgentOptions { Config = root, Client = client });
+
+        await agent.SyncAsync(TestContext.Current.CancellationToken);
+
+        var synced = router.Only("POST", "/v1/agents/sync").Body!;
+        Assert.Equal(("Hello.", "variation"), (synced["greeting"].Text("text"), synced["greeting"].Text("mode")));
+    }
+
+    [Fact]
     public async Task ASessionFromADirectoryRunsOnTheConfigStoredUnderItsNameWithoutSyncing()
     {
         var root = Path.Combine(_workspace, "agents", "jean");
