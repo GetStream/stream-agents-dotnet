@@ -1497,7 +1497,7 @@ public sealed class Folder
             }
             if (!parser.TryConsume<MappingStart>(out _))
             {
-                throw new YamlException("greeting is its text, or a mapping of text and mode");
+                throw new YamlException("greeting must be a string, or a mapping with the keys \"text\" and \"mode\"");
             }
             Named = true;
             while (!parser.TryConsume<MappingEnd>(out _))

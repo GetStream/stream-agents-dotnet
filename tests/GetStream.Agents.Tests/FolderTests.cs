@@ -827,7 +827,7 @@ public sealed class FolderTests : IDisposable
         Write("agent.yaml", "name: jean\ngreeting: [Hello.]\n");
 
         var refusal = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
-        Assert.Contains("greeting is its text, or a mapping of text and mode", refusal.Message);
+        Assert.Contains("greeting must be a string, or a mapping with the keys \"text\" and \"mode\"", refusal.Message);
     }
 
     [Fact]
