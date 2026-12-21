@@ -780,7 +780,7 @@ public sealed class FolderTests : IDisposable
     [Theory]
     [InlineData("greeting: Hello.\n", "Hello.")]
     [InlineData("greeting: |\n  Hello.\n", "Hello.\n")]
-    public void AGreetingAsTextUsesModeVariation(string declaration, string text)
+    public void AGreetingAsTextHasModeVariation(string declaration, string text)
     {
         Write("agent.yaml", "name: jean\n" + declaration);
 
@@ -788,7 +788,7 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
-    public void AnEmptyGreetingGivesEmptyText()
+    public void AnEmptyGreetingHasEmptyText()
     {
         Write("agent.yaml", "name: jean\ngreeting: \"\"\n");
 
@@ -798,7 +798,7 @@ public sealed class FolderTests : IDisposable
     [Theory]
     [InlineData("greeting:\n  text: Hello.\n")]
     [InlineData("greeting:\n  text: Hello.\n  mode: \"\"\n")]
-    public void AGreetingWithoutModeUsesModeVariation(string declaration)
+    public void AGreetingWithoutModeHasModeVariation(string declaration)
     {
         Write("agent.yaml", "name: jean\n" + declaration);
 
@@ -806,7 +806,7 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
-    public void AGreetingWithModeExactUsesModeExact()
+    public void AGreetingWithModeExactHasModeExact()
     {
         Write("agent.yaml", "name: jean\ngreeting:\n  text: Hello.\n  mode: exact\n");
 
@@ -814,7 +814,7 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
-    public void AGreetingWithNoValueGivesNoGreeting()
+    public void AGreetingWithNoValueIsNull()
     {
         Write("agent.yaml", "name: jean\ngreeting:\n");
 
