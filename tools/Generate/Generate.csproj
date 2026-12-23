@@ -8,6 +8,8 @@
   <ItemGroup>
     <PackageReference Include="NSwag.CodeGeneration.CSharp" />
     <PackageReference Include="NSwag.Core.Yaml" />
+    <!-- NSwag.Core.Yaml asks for a version with a known vulnerability (GHSA-r5w3-c3gf-w53h). -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
 </Project>
