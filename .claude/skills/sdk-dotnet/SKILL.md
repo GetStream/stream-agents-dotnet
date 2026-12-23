@@ -95,7 +95,7 @@ Never hand-edit `Generated/Models.cs`. Never re-declare a schema by hand; use th
   though agents no longer need one created: the router names it after the session. It refuses a
   secret shorter than 256 bits, which a real Stream secret never is; test fixtures use a
   64-character one. Its exceptions are wrapped in `RouterException`.
-- **YamlDotNet 18.1.0** for `agent.yaml`, `urls.yaml` and skill frontmatter, with duplicate
+- **YamlDotNet 18.1.2** for `agent.yaml`, `urls.yaml` and skill frontmatter, with duplicate
   keys refused. A key `agent.yaml` does not know is refused, not dropped.
 - Tokens for the router itself are HS256 signed with `System.Security.Cryptography`, not a JWT
   package: a dozen lines in `Backend.SignToken`.
