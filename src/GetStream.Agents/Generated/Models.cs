@@ -759,7 +759,7 @@ namespace GetStream.Agents.Models
     }
 
     /// <summary>
-    /// The tools of an agent on a phone call: end the call, press keys and transfer. A tool that you set replaces all stored settings of that tool.
+    /// The tools of an agent on a phone call: end the call, press keys, hear keys and transfer. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class AgentCalls
@@ -770,6 +770,12 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("end_call")]
         public EndCallSettings? EndCall { get; set; } = default!;
+
+        /// <summary>
+        /// The settings for the keys that a person on the phone presses. When enabled, the agent gets the keys as a message from that person. The keypad is off by default. The agent gets the keys the way it gets speech. The session and chat logs store them, so do not collect a secret such as a PIN by keypad.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("keypad")]
+        public KeypadSettings? Keypad { get; set; } = default!;
 
         /// <summary>
         /// The tool that lets the agent press keys on the call, for example to use a phone menu. The tool is on by default.
@@ -1321,7 +1327,7 @@ namespace GetStream.Agents.Models
         public System.Collections.Generic.List<ChildAgent>? Agents { get; set; } = default!;
 
         /// <summary>
-        /// The tools of the agent on a phone call: end the call, press keys and transfer. If you do not set a tool in an update, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool.
+        /// The tools of the agent on a phone call: end the call, press keys, hear keys and transfer. If you do not set a tool in an update, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("calls")]
         public AgentCalls? Calls { get; set; } = default!;
@@ -1772,7 +1778,7 @@ namespace GetStream.Agents.Models
         public int? MaxDurationSeconds { get; set; } = default!;
 
         /// <summary>
-        /// Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed.
+        /// Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. A call that is not a phone call is also idle while only the agent is in it. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("max_idle_timeout_seconds")]
         public int? MaxIdleTimeoutSeconds { get; set; } = default!;
@@ -2395,10 +2401,22 @@ namespace GetStream.Agents.Models
         public string RouteId { get; set; } = default!;
 
         /// <summary>
-        /// The SIP URI that the vendor sends the calls to: the Stream trunk with the number as the user part, for example sip:+15125551234@sip.stream-io-api.com.
+        /// The password your carrier uses to sign in to the Stream trunk. Set it at your carrier together with sip_username. It is set only for a number on your own SIP trunk. An attach of a number that is already attached does not return it, so save it and keep it secret.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sip_password")]
+        public string? SipPassword { get; set; } = default!;
+
+        /// <summary>
+        /// The SIP URI that the vendor sends the calls to: the Stream trunk with the number as the user part, for example sip:+15125551234@sip.stream-io-api.com. For a number on your own SIP trunk, set your carrier to send the calls to this URI.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("sip_uri")]
         public string SipUri { get; set; } = default!;
+
+        /// <summary>
+        /// The username your carrier uses to sign in to the Stream trunk. Set it at your carrier together with sip_password. It is set only for a number on your own SIP trunk.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sip_username")]
+        public string? SipUsername { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("trunk_id")]
         public string TrunkId { get; set; } = default!;
@@ -2680,7 +2698,7 @@ namespace GetStream.Agents.Models
         public string? Email { get; set; } = default!;
 
         /// <summary>
-        /// The page of your app where the browser goes when the consent ends. The router adds connection_id and status to its query. By default, the browser goes to the dashboard. It must be an absolute https URL. For a native app, use its private-use scheme in reverse domain form, for example com.example.app:/connected.
+        /// The page of your app where the browser goes when the consent ends. The router adds connection_id and status to its query. By default, the browser goes to the dashboard. It must be an absolute https URL. For a native app, use its private-use scheme in reverse domain form, for example com.example.app:/connected. It needs no entry in allowed_return_urls of the app policy.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("return_url")]
         public string? ReturnUrl { get; set; } = default!;
@@ -4212,7 +4230,7 @@ namespace GetStream.Agents.Models
         public long? Concurrent { get; set; } = default!;
 
         /// <summary>
-        /// The destination countries allowed, as ISO 3166-1 alpha-2 codes. Absent or empty allows any; in overrides, a non-empty list replaces the tier's.
+        /// The destination countries allowed, as ISO 3166-1 alpha-2 codes. Absent or empty allows any; in overrides, a non-empty list replaces the tier's. A call transferred to a SIP address is not checked against it, since a SIP address has no country.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("countries")]
         public System.Collections.Generic.List<string>? Countries { get; set; } = default!;
@@ -4687,6 +4705,42 @@ namespace GetStream.Agents.Models
 
         [System.Text.Json.Serialization.JsonPropertyName("user_message_id")]
         public string UserMessageId { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    /// <summary>
+    /// Confirms a consent whose browser went back to the return_url with the status awaiting_confirmation. Only the user of the session can confirm it.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ConfirmConsentCommand
+    {
+
+        /// <summary>
+        /// The authorization_id in the query of the return_url.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("authorization_id")]
+        public string AuthorizationId { get; set; } = default!;
+
+        /// <summary>
+        /// The confirmation_code in the query of the return_url.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("confirmation_code")]
+        public string ConfirmationCode { get; set; } = default!;
+
+        /// <summary>
+        /// One of `confirm_consent`.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        public string Type { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -5235,13 +5289,13 @@ namespace GetStream.Agents.Models
         public System.Collections.Generic.List<string>? NeedsScopes { get; set; } = default!;
 
         /// <summary>
-        /// If true, the tool only reads data: on the latest revision of the connector for MCP tools, and on both the connection's revision (at this digest) and the latest revision for HTTP tools. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP.
+        /// If true, the tool only reads data on the latest revision of the connector. For an HTTP tool, it also only reads on the connection's revision at this digest. For an MCP tool, it also only reads on the connection's revision if a later revision changes fields that the connection uses. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("read_only")]
         public bool ReadOnly { get; set; } = default!;
 
         /// <summary>
-        /// The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again.
+        /// The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again. For a tool of a built-in connector, Stream may have approved the new definition already. Then sessions keep using the tool and you do not approve it. If the description holds a value of the connection, such as the id of the signed-in user, Stream approves the digest with that value replaced, so the approved digest is not this one: a session that leaves the tool out logs it as masked_digests. A digest that an agent config sets is not covered by Stream's approval: save the config again with the new digest.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("schema_digest")]
         public string SchemaDigest { get; set; } = default!;
@@ -5376,7 +5430,7 @@ namespace GetStream.Agents.Models
     {
 
         /// <summary>
-        /// The names of the pinned tools whose schema at the provider changed, sorted. It is present only with needs_reapproval. The name (instructions) means that the MCP server of a custom connector changed its instructions.
+        /// The names of the pinned tools whose schema at the provider changed, sorted. A tool of a built-in connector that Stream approved at its new schema is not in the list. It is present only with needs_reapproval. The name (instructions) means that the MCP server of a custom connector changed its instructions.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("changed_tools")]
         public System.Collections.Generic.List<string>? ChangedTools { get; set; } = default!;
@@ -5547,7 +5601,7 @@ namespace GetStream.Agents.Models
         public long Revision { get; set; } = default!;
 
         /// <summary>
-        /// If true, the router revokes the grant at the provider when it deletes a connection. It is present only for a custom connector.
+        /// If true, the router revokes an OAuth grant at the provider when you delete a connection, user, or your OAuth client, or run a forced connector delete. It also revokes the grant when a consent ends with account_mismatch. After an OAuth reconnect or PUT /v1/agents/connections/{id}/credentials, the router revokes the old grant if neither the access nor refresh token is reused. It is present only for a custom connector.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("revoke_on_delete")]
         public bool? RevokeOnDelete { get; set; } = default!;
@@ -6492,7 +6546,7 @@ namespace GetStream.Agents.Models
         public string Name { get; set; } = default!;
 
         /// <summary>
-        /// The SHA-256 of the name, description and input schema of the tool. If the schema changes, the agent no longer gets the tool. You must set it in a fixed binding. In a session binding, by default, the first session of each connection pins the current digest.
+        /// The SHA-256 of the name, description and input schema of the tool. If the schema changes, the agent no longer gets the tool. Save the config again with the new digest. Stream's approval of a new schema does not give the tool back while you set the digest here. You must set it in a fixed binding. In a session binding, by default, the first session of each connection pins the current digest.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("schema_digest")]
         public string? SchemaDigest { get; set; } = default!;
@@ -7343,7 +7397,7 @@ namespace GetStream.Agents.Models
         public ResumeHistory? ResumeHistory { get; set; } = default!;
 
         /// <summary>
-        /// The page of your app that the browser returns to after a login or a consent that the chat requires. The browser gets connection_id and status in the query. By default, the browser goes back to the dashboard. The URL must follow the rules of return_url of createAuthorization.
+        /// The page of your app that the browser returns to after a login or a consent that the chat requires. The browser gets connection_id and status in the query. If the app policy sets require_consent_confirmation, the status for a native app scheme or a loopback http URL can be awaiting_confirmation. By default, the browser goes back to the dashboard. The URL must follow the rules of return_url of createAuthorization. A return_url from a client device must also match an entry in allowed_return_urls of the app policy. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("return_url")]
         public string? ReturnUrl { get; set; } = default!;
@@ -7679,7 +7733,7 @@ namespace GetStream.Agents.Models
         public string? Description { get; set; } = default!;
 
         /// <summary>
-        /// The URL of the MCP server, over Streamable HTTP. It must be a public https URL with no userinfo, query or fragment. You cannot set both endpoint and http.
+        /// The URL of the MCP server, over Streamable HTTP. It must be a public https URL with no userinfo, query or fragment. You must set it for a new MCP connector. If you set neither endpoint nor http in an update of an MCP connector, the stored URL does not change. The router does not show it after it stores it. You cannot set both endpoint and http.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("endpoint")]
         public string? Endpoint { get; set; } = default!;
@@ -7718,13 +7772,13 @@ namespace GetStream.Agents.Models
         public string? RateLimitPer { get; set; } = default!;
 
         /// <summary>
-        /// If true, each tool of the MCP server only reads. Set it for a sensitive connector whose tools never write, so that an agent config can grant them. The router trusts each tool that the server lists, now and later. Set it only for a server that you control. You can set it only with endpoint. By default, the tools of the connector can write.
+        /// If true, each tool of the MCP server only reads. Set it for a sensitive connector whose tools never write, so that an agent config can grant them. The router trusts each tool that the server lists, now and later. Set it only for a server that you control. You can set read_only only for an MCP connector. Set it with endpoint, or without endpoint in an update that keeps the stored endpoint. For an http connector, set read_only on each tool in http.tools that only reads. You cannot set both read_only and read_only_tools. By default, the tools of the connector can write.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("read_only")]
         public bool? ReadOnly { get; set; } = default!;
 
         /// <summary>
-        /// The names of the tools of the MCP server that only read, for a server that also has tools that write. You can set it only with endpoint, and not with read_only.
+        /// The names of the tools of the MCP server that only read, for a server that also has tools that write. You can set read_only_tools only for an MCP connector. Set it with endpoint, or without endpoint in an update that keeps the stored endpoint. For an http connector, set read_only on each tool in http.tools that only reads. You cannot set both read_only and read_only_tools.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("read_only_tools")]
         public System.Collections.Generic.List<string>? ReadOnlyTools { get; set; } = default!;
@@ -7736,7 +7790,7 @@ namespace GetStream.Agents.Models
         public long? RefreshTtlSeconds { get; set; } = default!;
 
         /// <summary>
-        /// If true, the router revokes the grant at the revocation_endpoint of the provider (RFC 8414) when it deletes a connection. It does the same when it deletes the user of the connection, the OAuth client of the app or the connector. It needs oauth2_code in schemes.
+        /// If true, the router revokes an OAuth grant at the provider's revocation_endpoint (RFC 8414). Revocation runs when you delete a connection, user, or your OAuth client, or run a forced connector delete. It also runs when a consent ends with account_mismatch. After an OAuth reconnect or PUT /v1/agents/connections/{id}/credentials, the router revokes the old grant if neither the access nor refresh token is reused. If you set revoke_on_delete to true, schemes must include oauth2_code. By default, the router does not revoke grants.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("revoke_on_delete")]
         public bool? RevokeOnDelete { get; set; } = default!;
@@ -9591,6 +9645,39 @@ namespace GetStream.Agents.Models
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class KeypadSettings
+    {
+
+        /// <summary>
+        /// If true, the agent hears the keys that a person on the phone presses. Defaults to false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool? Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// The key that sends the keys pressed before it to the agent. Available values: "#", "*", "". The value "" means that only wait_ms sends them. Defaults to "#".
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("end_key")]
+        public string? EndKey { get; set; } = default!;
+
+        /// <summary>
+        /// How long to wait, in milliseconds, after the last key. When the time has passed, the agent gets the keys pressed so far. Defaults to 2000.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("wait_ms")]
+        public long? WaitMs { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class KnowledgeDocument
     {
 
@@ -10495,6 +10582,12 @@ namespace GetStream.Agents.Models
     {
 
         /// <summary>
+        /// Models that organizations on this tier can route to, as provider/model. All models are allowed by default.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("allowed_models")]
+        public System.Collections.Generic.List<string>? AllowedModels { get; set; } = default!;
+
+        /// <summary>
         /// Limits on each messaging and calling channel, by channel name (sms, whatsapp, rcs, imessage, voice, ...).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("channels")]
@@ -10505,6 +10598,12 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("low_balance_micros")]
         public long? LowBalanceMicros { get; set; } = default!;
+
+        /// <summary>
+        /// Maximum estimated cost of one request, in millionths of a dollar. The value 0 means no limit.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_request_cost_micros")]
+        public long? MaxRequestCostMicros { get; set; } = default!;
 
         /// <summary>
         /// Bounds of the organization's sandboxes.
@@ -11781,7 +11880,7 @@ namespace GetStream.Agents.Models
         public System.Collections.Generic.Dictionary<string, string>? Custom { get; set; } = default!;
 
         /// <summary>
-        /// If true, the vendor of the number reports whether an answering machine answers the call. For a machine, the agent does the action in the phone.voicemail field of the session. A vendor that cannot detect machines ignores it.
+        /// If true, the vendor of the number reports whether an answering machine answers the call. For a machine, the agent does the action in the phone.voicemail field of the session. A vendor that cannot detect machines ignores it. For such a vendor and for your own SIP trunk, the router decides from the first words on the call whether a machine answers. The router does this only if the session sets phone.voicemail and phone.vendor_call_id.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("detect_voicemail")]
         public bool? DetectVoicemail { get; set; } = default!;
@@ -11870,7 +11969,7 @@ namespace GetStream.Agents.Models
     }
 
     /// <summary>
-    /// The policy of an organization or an app: data handling, prompt injection, allowed models and usage labels. If you do not set a field, the policy has no value for it, and the value of the other level applies.
+    /// The policy of an organization or an app: data handling, prompt injection, allowed models and usage labels. If you do not set a field, the policy has no value for it, and the value of the other level applies. The exception is allowed_return_urls, which only the app policy has.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class Policy
@@ -11881,6 +11980,12 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("allowed_models")]
         public System.Collections.Generic.List<string>? AllowedModels { get; set; } = default!;
+
+        /// <summary>
+        /// The return URLs that a client device of the app can send as return_url when it creates a session. A return_url from a client device must match one entry, so with no entry a device cannot set one. A return_url from your backend needs no entry. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. An entry matches a URL with the same scheme, host, port and path, and the router ignores the query of the URL. An entry that ends in /* also matches each path under it, for example https://app.example/connected/*. An http loopback entry with no port matches each port. An entry must not have a query. Set this list only in the app policy.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("allowed_return_urls")]
+        public System.Collections.Generic.List<string>? AllowedReturnUrls { get; set; } = default!;
 
         /// <summary>
         /// The balance warning threshold of the organization, in millionths of a dollar. At or below it, each response to a backend has the header X-Stream-Balance-Warning: low. The stream event destinations of the organization get one account.balance_low event. It overrides the threshold of the tier and the threshold that Stream set for the organization. By default, one of those applies. You can set it only in the organization policy.
@@ -11912,6 +12017,12 @@ namespace GetStream.Agents.Models
 
         [System.Text.Json.Serialization.JsonPropertyName("quota")]
         public Quota? Quota { get; set; } = default!;
+
+        /// <summary>
+        /// If true, a consent that a session starts with a return_url of a native app scheme or a loopback http URL connects only after the user of the session confirms it. The browser goes back to return_url with status awaiting_confirmation, authorization_id and confirmation_code, and the client of the session sends them in a confirm_consent frame on the events socket of the session (/v1/agents/sessions/{id}/events). Set it only in the app policy.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("require_consent_confirmation")]
+        public bool? RequireConsentConfirmation { get; set; } = default!;
 
         /// <summary>
         /// If true, the router never writes the data of the app to the Stream app of the router in app mode, also when the app has no registered Stream app of its own. The app can only read the data that it wrote there before. A true value in the organization policy or the app policy applies to the app. In the organization policy, only the operator of the router can change it. If you do not set it in an update of the organization policy, the stored value does not change.
@@ -12088,19 +12199,7 @@ namespace GetStream.Agents.Models
         public bool? Byok { get; set; } = default!;
 
         /// <summary>
-        /// The price change that set the price. For an entry in force, it is the price_version of each usage row that it prices. It is absent for a model that the deployment runs itself and that no price change prices.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("change")]
-        public string? Change { get; set; } = default!;
-
-        /// <summary>
-        /// It is present only in upcoming. The reason for the price change.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("description")]
-        public string? Description { get; set; } = default!;
-
-        /// <summary>
-        /// The time when the price took effect or takes effect. It is absent if no price change set it.
+        /// The time when the price took effect. It is absent if no price change set it.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("effective_at")]
         public System.DateTimeOffset? EffectiveAt { get; set; } = default!;
@@ -12158,12 +12257,6 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("when")]
         public System.Collections.Generic.Dictionary<string, string>? When { get; set; } = default!;
-
-        /// <summary>
-        /// It is present only in upcoming. If true, the router stops pricing the item from effective_at.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("withdrawn")]
-        public bool? Withdrawn { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -12878,12 +12971,6 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("entries")]
         public System.Collections.Generic.List<Price> Entries { get; set; } = new System.Collections.Generic.List<Price>();
-
-        /// <summary>
-        /// The prices from the price changes after at, soonest first.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("upcoming")]
-        public System.Collections.Generic.List<Price> Upcoming { get; set; } = new System.Collections.Generic.List<Price>();
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -15121,13 +15208,13 @@ namespace GetStream.Agents.Models
         public string? Vendor { get; set; } = default!;
 
         /// <summary>
-        /// The ID of the outbound call at the vendor, for a call that the agent placed. Without it, the agent cannot press keys.
+        /// The ID of the outbound call at the vendor, for a call that the agent placed. Set it so that the agent can press keys and the router can detect an answering machine from the first words on the call.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("vendor_call_id")]
         public string? VendorCallId { get; set; } = default!;
 
         /// <summary>
-        /// The action of the agent when an answering machine answers the placed call. The router uses the verdict of the vendor if the placed call sets detect_voicemail. By default, the agent talks to a machine as to a person.
+        /// The action of the agent when an answering machine answers the placed call. The router uses the verdict of the vendor if the placed call sets detect_voicemail. If the vendor of the number cannot detect machines and the session sets vendor_call_id, the router detects them from the first words on the call. By default, the agent talks to a machine as to a person.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("voicemail")]
         public SessionVoicemail? Voicemail { get; set; } = default!;
@@ -15947,6 +16034,45 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("state")]
         public string State { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class SipTransferDestination
+    {
+
+        /// <summary>
+        /// The name of the destination for the agent, for example Support.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string Name { get; set; } = default!;
+
+        /// <summary>
+        /// The SIP address of the destination, for example sips:queue@pbx.example.com. Use sips: for TLS. The host must be a name, not an IP address. Only a call on a Telnyx or Twilio number can transfer to it.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sip_uri")]
+        public string SipUri { get; set; } = default!;
+
+        /// <summary>
+        /// If true, the agent tells the person who answers about the caller before it connects the call.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("warm")]
+        public bool? Warm { get; set; } = default!;
+
+        /// <summary>
+        /// The condition for the agent to transfer the call to this destination, in plain words.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("when")]
+        public string? When { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -16981,7 +17107,7 @@ namespace GetStream.Agents.Models
         public string? BaseChange { get; set; } = default!;
 
         /// <summary>
-        /// The tools of the agent on a phone call: end the call, press keys and transfer. If you do not set a tool, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool.
+        /// The tools of the agent on a phone call: end the call, press keys, hear keys and transfer. If you do not set a tool, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("calls")]
         public AgentCalls? Calls { get; set; } = default!;
@@ -18339,7 +18465,7 @@ namespace GetStream.Agents.Models
         public System.Collections.Generic.Dictionary<string, string>? Tags { get; set; } = default!;
 
         /// <summary>
-        /// The phone number of the person to add to the call.
+        /// The phone number of the person to add to the call. To transfer to a SIP address, set it as sip_uri in a SIP destination of the agent config.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("to")]
         public string To { get; set; } = default!;
@@ -18399,7 +18525,7 @@ namespace GetStream.Agents.Models
     {
 
         /// <summary>
-        /// The numbers that the agent can transfer the call to, each with a name. The names must be unique. The router compares them without letter case and without spaces at the start and the end.
+        /// The numbers that the agent can transfer the call to, each with a name. The names must be unique, also among sip_destinations. The router compares them without letter case and without spaces at the start and the end.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("destinations")]
         public System.Collections.Generic.List<TransferDestination>? Destinations { get; set; } = default!;
@@ -18409,6 +18535,12 @@ namespace GetStream.Agents.Models
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("enabled")]
         public bool? Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// The SIP addresses that the agent can transfer the call to, each with a name. The names must be unique, also among destinations. If you do not set it in an update, the stored SIP destinations do not change.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sip_destinations")]
+        public System.Collections.Generic.List<SipTransferDestination>? SipDestinations { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
