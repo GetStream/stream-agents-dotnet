@@ -853,6 +853,38 @@ public sealed class AgentTests : IDisposable
     }
 
     [Fact]
+    public async Task SyncSendsAgentsAsDeclaredIncludingEmptyList()
+    {
+        await using var router = await TestRouter.StartAsync();
+
+        var synced = await SyncDeclaringAsync(router,
+            "mode: text\nagents:\n  - config: billing\n    tool: ask_billing\n    description: Answers questions about invoices.\n" +
+            "    timeout_ms: 60000\n    max_tool_rounds: 4\n  - config: returns\n    tool: ask_returns\n    timeout_ms: 0\n    max_tool_rounds: -1\n");
+
+        Assert.Equal(
+            """[{"config":"billing","description":"Answers questions about invoices.","max_tool_rounds":4,"timeout_ms":60000,"tool":"ask_billing"},{"config":"returns","max_tool_rounds":-1,"timeout_ms":0,"tool":"ask_returns"}]""",
+            synced["agents"]!.ToJsonString());
+
+        await using var clearRouter = await TestRouter.StartAsync();
+        var emptied = await SyncDeclaringAsync(clearRouter, "agents: []\n");
+        Assert.Empty(emptied["agents"]!.AsArray());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("llm: llm-fast\n")]
+    [InlineData("agents:\n")]
+    [InlineData("agents: null\n")]
+    public async Task SyncSendsNoAgentsWhenAgentYamlNamesNone(string declaration)
+    {
+        await using var router = await TestRouter.StartAsync();
+
+        var synced = await SyncDeclaringAsync(router, declaration);
+
+        Assert.False(synced.AsObject().ContainsKey("agents"));
+    }
+
+    [Fact]
     public async Task AConnectorNamedAloneIsASessionBindingOfEveryTool()
     {
         await using var router = await TestRouter.StartAsync();

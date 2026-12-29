@@ -1142,4 +1142,84 @@ public sealed class FolderTests : IDisposable
 
         Assert.Equal("null", Assert.Single(connectors).Name);
     }
+
+    [Fact]
+    public void AgentsAreReadWithTheKeysTheRouterTakesAnEmptyListIncluded()
+    {
+        Write("agent.yaml",
+            "name: jean\nagents:\n  - config: billing\n    tool: ask_billing\n    description: Answers questions about invoices.\n" +
+            "    timeout_ms: 60000\n    max_tool_rounds: -1\n  - {config: returns, tool: ask_returns}\n");
+
+        var agents = Folder.Load(_root).Declaration.Agents!;
+        Assert.Equal(2, agents.Count);
+        Assert.Equal(("billing", "ask_billing", "Answers questions about invoices.", 60_000L, -1L),
+            (agents[0].Config, agents[0].Tool, agents[0].Description, agents[0].TimeoutMs, agents[0].MaxToolRounds));
+        Assert.Equal(("returns", "ask_returns", null, null, null),
+            (agents[1].Config, agents[1].Tool, agents[1].Description, agents[1].TimeoutMs, agents[1].MaxToolRounds));
+
+        Write("agent.yaml", "name: jean\nagents: [{config: billing, tool: ask_billing, max_tool_rounds: 0}]\n");
+        var zeroRounds = Assert.Single(Folder.Load(_root).Declaration.Agents!);
+        Assert.Equal(("billing", "ask_billing", null, null, 0L),
+            (zeroRounds.Config, zeroRounds.Tool, zeroRounds.Description, zeroRounds.TimeoutMs, zeroRounds.MaxToolRounds));
+
+        // Whether a value is in range is the router's to say, so it is sent as written.
+        Write("agent.yaml", "name: jean\nagents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: 0\n");
+        var zeroTimeout = Assert.Single(Folder.Load(_root).Declaration.Agents!);
+        Assert.Equal(0L, zeroTimeout.TimeoutMs);
+
+        Write("agent.yaml",
+            "name: jean\nagents:\n  - config: billing\n    tool: ask_billing\n    description:\n    timeout_ms: ~\n    max_tool_rounds: null\n" +
+            "  - {config: returns, tool: ask_returns, description: ''}\n");
+        var omitted = Folder.Load(_root).Declaration.Agents!;
+        Assert.Equal(2, omitted.Count);
+        Assert.All(omitted, child => Assert.Equal((null, null, null), (child.Description, child.TimeoutMs, child.MaxToolRounds)));
+
+        Write("agent.yaml", "name: jean\nagents: []\n");
+        Assert.Empty(Folder.Load(_root).Declaration.Agents!);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("agents:\nllm: llm-fast\n")]
+    [InlineData("agents: null\n")]
+    [InlineData("agents: ~\n")]
+    [InlineData("agents:\n  # later\n")]
+    public void AgentsAbsentOrNullLeavesDeclarationAgentsNull(string declaration)
+    {
+        Write("agent.yaml", "name: jean\n" + declaration);
+
+        Assert.Null(Folder.Load(_root).Declaration.Agents);
+    }
+
+    [Theory]
+    [InlineData("agents: billing\n", "agents should be a list")]
+    [InlineData("agents:\n  config: billing\n", "agents should be a list")]
+    [InlineData("agents: {}\n", "agents should be a list")]
+    [InlineData("agents: true\n", "agents should be a list")]
+    [InlineData("agents:\n  - billing\n", "agents: each one is a mapping with a config and a tool")]
+    [InlineData("agents:\n  - ~\n", "agents: each one is a mapping with a config and a tool")]
+    [InlineData("agents:\n  - [billing]\n", "agents: each one is a mapping with a config and a tool")]
+    [InlineData("agents:\n  - tool: ask_billing\n", "agents: each one is a mapping with a config and a tool")]
+    [InlineData("agents:\n  - config: billing\n", "agents: each one is a mapping with a config and a tool")]
+    [InlineData("agents:\n  - config: ''\n    tool: ask_billing\n", "agents: each one is a mapping with a config and a tool")]
+    [InlineData("agents:\n  - config: billing\n    tool: ''\n", "agents: each one is a mapping with a config and a tool")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    timeout: 60000\n", "unknown agents setting: timeout")]
+    [InlineData("agents:\n  - config: 123\n    tool: ask_billing\n", "agents.config must be a string")]
+    [InlineData("agents:\n  - config: billing\n    tool: true\n", "agents.tool must be a string")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    description: 42\n", "agents.description must be a string")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    description: [a]\n", "agents.description must be a string")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: 1m\n", "agents.timeout_ms must be an integer")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: '60000'\n", "agents.timeout_ms must be an integer")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: ''\n", "agents.timeout_ms must be an integer")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: true\n", "agents.timeout_ms must be an integer")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    max_tool_rounds: 2.5\n", "agents.max_tool_rounds must be an integer")]
+    [InlineData("agents:\n  - config: billing\n    tool: ask_billing\n    max_tool_rounds: four\n", "agents.max_tool_rounds must be an integer")]
+    public void AgentsThatCannotBeReadAreRefusedWithTheirReason(string declaration, string reason)
+    {
+        Write("agent.yaml", "name: jean\n" + declaration);
+
+        var refused = Assert.Throws<ConfigurationException>(() => Folder.Load(_root));
+
+        Assert.Equal(Path.Combine(_root, "agent.yaml") + ": " + reason, refused.Message);
+    }
 }
