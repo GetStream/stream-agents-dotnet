@@ -182,6 +182,13 @@ public sealed record Declaration
     /// </summary>
     public IReadOnlyList<ToolGroup>? Tools { get; init; }
 
+    /// <summary>
+    /// The app's other text agents this one may hand work to, each offered to its model as a tool.
+    /// Null when agent.yaml says nothing, which leaves the stored list; empty (<c>agents: []</c>)
+    /// removes it.
+    /// </summary>
+    public IReadOnlyList<ChildAgent>? Agents { get; init; }
+
     /// <summary>Words the transcriber would otherwise get wrong.</summary>
     public IReadOnlyList<string> Keyterms { get; init; } = [];
 
@@ -681,6 +688,7 @@ public sealed class Folder
             SandboxOptions = read.SandboxOptions is { } options ? SandboxOf(options, path) : null,
             Connectors = connectors,
             Tools = read.Tools is null ? null : WrittenToolGroups.Read(written, path),
+            Agents = read.Agents is null ? null : WrittenAgents.Read(written, path),
             Keyterms = read.Keyterms ?? [],
             Tags = read.Tags ?? [],
             Video = video,
@@ -1196,6 +1204,7 @@ public sealed class Folder
         [YamlMember(Alias = "plugins")] public object? Plugins { get; set; }
         [YamlMember(Alias = "connectors")] public WrittenConnectorList? Connectors { get; set; }
         [YamlMember(Alias = "tools")] public object? Tools { get; set; }
+        [YamlMember(Alias = "agents")] public object? Agents { get; set; }
         [YamlMember(Alias = "keyterms")] public List<string>? Keyterms { get; set; }
         [YamlMember(Alias = "tags")] public Dictionary<string, string>? Tags { get; set; }
         [YamlMember(Alias = "video")] public WrittenVideo? Video { get; set; }
@@ -1472,6 +1481,101 @@ public sealed class Folder
     {
         [YamlMember(Alias = "source")] public string? Source { get; set; }
         [YamlMember(Alias = "max_frames")] public int? MaxFrames { get; set; }
+    }
+
+    /// <summary>
+    /// The <c>agents:</c> list of child agents this agent may hand work to, each offered to its
+    /// model as a tool. Read from a parse of the whole file so aliases resolve and each refusal
+    /// names what is wrong. Whether a value is in range, a tool name is well formed, or the agent
+    /// named exists and may be handed work is the router's to say, on every sync.
+    /// </summary>
+    private static class WrittenAgents
+    {
+        private static readonly string[] Keys = ["config", "tool", "description", "timeout_ms", "max_tool_rounds"];
+        private static readonly TagName StringTag = new("tag:yaml.org,2002:str");
+
+        public static List<ChildAgent> Read(string written, string path)
+        {
+            try
+            {
+                var stream = new YamlStream();
+                stream.Load(new StringReader(written));
+                var agents = ((YamlMappingNode)stream.Documents[0].RootNode).Children
+                    .First(pair => pair.Key is YamlScalarNode { Value: "agents" }).Value;
+                if (agents is not YamlSequenceNode items)
+                {
+                    throw new YamlException("agents should be a list");
+                }
+                return [.. items.Children.Select(Agent)];
+            }
+            catch (YamlException failure)
+            {
+                throw new ConfigurationException($"{path}: {failure.Message}");
+            }
+        }
+
+        private static ChildAgent Agent(YamlNode node)
+        {
+            if (node is not YamlMappingNode mapping)
+            {
+                throw new YamlException("agents: each one is a mapping with a config and a tool");
+            }
+            var fields = new Dictionary<string, YamlNode>(StringComparer.Ordinal);
+            foreach (var (key, value) in mapping.Children)
+            {
+                fields.TryAdd(key is YamlScalarNode named ? named.Value ?? "" : "", value);
+            }
+            if (fields.Keys.Where(key => !Keys.Contains(key)).Order(StringComparer.Ordinal).FirstOrDefault() is { } unknown)
+            {
+                throw new YamlException($"unknown agents setting: {unknown}");
+            }
+            var config = ReadText(fields, "config");
+            var tool = ReadText(fields, "tool");
+            if (config is null || tool is null)
+            {
+                throw new YamlException("agents: each one is a mapping with a config and a tool");
+            }
+            return new ChildAgent
+            {
+                Config = config,
+                Tool = tool,
+                Description = ReadText(fields, "description"),
+                TimeoutMs = ReadInt(fields, "timeout_ms"),
+                MaxToolRounds = ReadInt(fields, "max_tool_rounds"),
+            };
+        }
+
+        private static string? ReadText(Dictionary<string, YamlNode> fields, string key)
+        {
+            var node = fields.GetValueOrDefault(key);
+            if (node is null or YamlScalarNode { Value: null or "" }
+                || (node is YamlScalarNode { Style: ScalarStyle.Plain, Value: { } plain } scalar && scalar.Tag != StringTag && IsNull(plain)))
+            {
+                return null;
+            }
+            if (node is YamlScalarNode { Value: { } value } text
+                && (text.Tag == StringTag || !(text.Style == ScalarStyle.Plain && NotAString.IsMatch(value))))
+            {
+                return value;
+            }
+            throw new YamlException($"agents.{key} must be a string");
+        }
+
+        private static long? ReadInt(Dictionary<string, YamlNode> fields, string key)
+        {
+            var node = fields.GetValueOrDefault(key);
+            if (node is null || (node is YamlScalarNode { Style: ScalarStyle.Plain } scalar && scalar.Tag != StringTag && IsNull(scalar.Value ?? "")))
+            {
+                return null;
+            }
+            if (node is YamlScalarNode { Style: ScalarStyle.Plain, Value: { } text } number
+                && number.Tag != StringTag
+                && long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed))
+            {
+                return parsed;
+            }
+            throw new YamlException($"agents.{key} must be an integer");
+        }
     }
 
     /// <summary>

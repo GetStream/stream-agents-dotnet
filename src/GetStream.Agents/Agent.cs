@@ -826,6 +826,7 @@ public sealed class Agent : IAsyncDisposable
             ? new Greeting { Text = greeting.Text, Mode = Client.Blank(greeting.Mode) }
             : null;
         request.Tools = declared.Tools is { } tools ? [.. tools] : null;
+        request.Agents = declared.Agents is { } agents ? [.. agents] : null;
         request.Sandbox = Client.Blank(declared.Sandbox);
         request.SandboxOptions = declared.SandboxOptions is { } options
             ? new SandboxOptions
